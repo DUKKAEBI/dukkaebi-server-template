@@ -1,0 +1,196 @@
+package com.ducami.template.architecture;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
+
+/**
+ * Enforces the hexagonal layer rules described in docs/CONVENTIONS.md. Keep this file identical
+ * across services (only the base package differs).
+ *
+ * <pre>
+ *   adapter.in  ->  application.port.in  <-  application.service  ->  application.port.out  <-  adapter.out
+ *                                  \________________ domain ________________/
+ * </pre>
+ */
+@AnalyzeClasses(
+    packages = "com.ducami.template",
+    importOptions = ImportOption.DoNotIncludeTests.class)
+class HexagonalArchitectureTest {
+
+  private static final String TRANSACTIONAL =
+      "org.springframework.transaction.annotation.Transactional";
+
+  // ---------- domain: pure Java ----------
+  @ArchTest
+  static final ArchRule domain_depends_on_no_outer_layer_or_framework =
+      noClasses()
+          .that()
+          .resideInAPackage("..domain..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "..application..",
+              "..adapter..",
+              "..config..",
+              "org.springframework..",
+              "jakarta..",
+              "org.hibernate..",
+              "com.fasterxml..",
+              "tools.jackson..")
+          .allowEmptyShould(true)
+          .because("domain must be framework-free (no Spring, no JPA, no Jackson)");
+
+  // ---------- application: only domain + ports ----------
+  @ArchTest
+  static final ArchRule application_does_not_depend_on_adapters_or_config =
+      noClasses()
+          .that()
+          .resideInAPackage("..application..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..adapter..", "..config..")
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule application_does_not_use_web_persistence_or_messaging_frameworks =
+      noClasses()
+          .that()
+          .resideInAPackage("..application..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "org.springframework.web..",
+              "org.springframework.http..",
+              "org.springframework.data..",
+              "org.springframework.amqp..",
+              "org.springframework.jdbc..",
+              "jakarta.persistence..",
+              "org.hibernate..")
+          .allowEmptyShould(true)
+          .because("application only talks to the outside through ports");
+
+  @ArchTest
+  static final ArchRule inbound_ports_are_interfaces_named_UseCase_or_Query =
+      classes()
+          .that()
+          .resideInAPackage("..application.port.in..")
+          .and()
+          .areTopLevelClasses()
+          .and()
+          .areInterfaces()
+          .should()
+          .haveSimpleNameEndingWith("UseCase")
+          .orShould()
+          .haveSimpleNameEndingWith("Query")
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule outbound_ports_are_interfaces_named_Port =
+      classes()
+          .that()
+          .resideInAPackage("..application.port.out..")
+          .and()
+          .areTopLevelClasses()
+          .should()
+          .beInterfaces()
+          .andShould()
+          .haveSimpleNameEndingWith("Port")
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule services_are_named_Service =
+      classes()
+          .that()
+          .resideInAPackage("..application.service..")
+          .and()
+          .areTopLevelClasses()
+          .should()
+          .haveSimpleNameEndingWith("Service")
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule domain_events_are_named_Event =
+      classes()
+          .that()
+          .resideInAPackage("..domain.event..")
+          .and()
+          .areTopLevelClasses()
+          .should()
+          .haveSimpleNameEndingWith("Event")
+          .allowEmptyShould(true);
+
+  // ---------- adapters ----------
+  @ArchTest
+  static final ArchRule inbound_adapters_use_ports_not_services_or_outbound_adapters =
+      noClasses()
+          .that()
+          .resideInAPackage("..adapter.in..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "..adapter.out..", "..application.service..", "..application.port.out..")
+          .allowEmptyShould(true)
+          .because("controllers/listeners depend on inbound ports (UseCase/Query) only");
+
+  @ArchTest
+  static final ArchRule outbound_adapters_do_not_depend_on_inbound_side =
+      noClasses()
+          .that()
+          .resideInAPackage("..adapter.out..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "..adapter.in..", "..application.service..", "..application.port.in..")
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule controllers_live_in_adapter_in_web =
+      classes()
+          .that()
+          .areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
+          .or()
+          .areAnnotatedWith("org.springframework.stereotype.Controller")
+          .should()
+          .resideInAPackage("..adapter.in.web..")
+          .andShould()
+          .haveSimpleNameEndingWith("Controller")
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule jpa_entities_live_in_persistence_adapter =
+      classes()
+          .that()
+          .areAnnotatedWith("jakarta.persistence.Entity")
+          .should()
+          .resideInAPackage("..adapter.out.persistence..")
+          .andShould()
+          .haveSimpleNameEndingWith("JpaEntity")
+          .allowEmptyShould(true)
+          .because("domain models are separate from JPA entities");
+
+  // ---------- transactions ----------
+  @ArchTest
+  static final ArchRule transactional_only_on_application_services =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("..application.service..")
+          .should()
+          .beAnnotatedWith(TRANSACTIONAL)
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule transactional_methods_only_on_application_services =
+      methods()
+          .that()
+          .areAnnotatedWith(TRANSACTIONAL)
+          .should()
+          .beDeclaredInClassesThat()
+          .resideInAPackage("..application.service..")
+          .allowEmptyShould(true);
+}

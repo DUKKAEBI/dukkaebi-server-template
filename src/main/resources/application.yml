@@ -1,0 +1,37 @@
+# Environment-independent settings. Secrets have NO default and come from environment variables.
+server:
+  port: ${SERVER_PORT:TEMPLATE_PORT}
+  shutdown: graceful
+
+spring:
+  application:
+    name: dukkaebi-template-service
+  profiles:
+    default: local
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:template_db}
+    username: ${DB_USER:template_svc}
+    password: ${DB_PASSWORD} # required, no default
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
