@@ -1,7 +1,7 @@
 .gradle/
 build/
-out/
-bin/
+/out/
+/bin/
 .idea/
 *.iml
 .vscode/
