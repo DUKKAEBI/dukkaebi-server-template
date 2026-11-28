@@ -174,6 +174,18 @@ class HexagonalArchitectureTest {
           .allowEmptyShould(true)
           .because("domain models are separate from JPA entities");
 
+  // ---------- config ----------
+  @ArchTest
+  static final ArchRule nothing_depends_on_config =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("..config..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..config..")
+          .allowEmptyShould(true)
+          .because("config wires the app together; business and adapter code must not use it");
+
   // ---------- transactions ----------
   @ArchTest
   static final ArchRule transactional_only_on_application_services =
