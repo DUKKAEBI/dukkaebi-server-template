@@ -4,6 +4,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.ducami.template.TemplateApplication;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -19,7 +20,7 @@ import com.tngtech.archunit.lang.ArchRule;
  * </pre>
  */
 @AnalyzeClasses(
-    packages = "com.ducami.template",
+    packagesOf = TemplateApplication.class,
     importOptions = ImportOption.DoNotIncludeTests.class)
 class HexagonalArchitectureTest {
 

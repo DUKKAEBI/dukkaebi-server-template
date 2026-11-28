@@ -47,6 +47,7 @@ com.ducami.<service>
 - 도메인에서 `DomainException`(`NotFoundException`→404, `InvalidInputException`→400 등)을 던진다.
 - `adapter.in.web.GlobalExceptionHandler`가 공통 응답으로 변환: `{"code": "...", "message": "..."}`.
 - 에러 코드는 서비스별로 관리 (`USER_NOT_FOUND`, `INVALID_INPUT` …), 형식만 통일. 검증 실패 = `INVALID_INPUT`.
+- Spring MVC가 결정한 HTTP 상태와 헤더를 보존한다. 지원하지 않는 메서드는 405와 `Allow` 헤더, 지원하지 않는 요청 미디어 타입은 415로 응답한다. 처리하지 못한 예외는 서버에 기록하고 사용자에게는 `INTERNAL_ERROR`와 공통 안내 문구를 보낸다.
 
 ## 6. API
 - 경로 `/api/v1/<resources>` (복수형, kebab-case). 생성 201, 조회 200, 없음 404, 검증 실패 400.
@@ -71,5 +72,5 @@ com.ducami.<service>
 
 ## 10. 새 서비스 만들기
 ```bash
-scripts/new-service.sh judge 8084 --with amqp     # 로컬 git init만 수행, 원격 없음
+scripts/new-service.sh catalog 8084 --with amqp
 ```

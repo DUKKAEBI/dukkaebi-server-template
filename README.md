@@ -1,12 +1,39 @@
 # dukkaebi-spring-template
 
-Dukkaebi 폴리레포 MSA의 **기준 Spring 템플릿** (Java 21 · Spring Boot 4.0.10 · Spring Cloud 2025.1.5 · Gradle 9 Kotlin DSL).
+두깨비의 Spring MVC 서비스용 초기 프로젝트입니다. Java 21, Gradle Wrapper, PostgreSQL/JPA와 Flyway, 입력 검증, 공통 예외 응답, Actuator, Spotless와 ArchUnit을 포함합니다. 로그인과 토큰 발급은 user-service의 후속 작업입니다. 현재 SecurityConfig는 로컬 개발용으로 요청을 허용합니다.
 
-- `docs/CONVENTIONS.md` — 헥사고날 구조, 의존 규칙, 네이밍, 에러 응답, 이벤트/설정 컨벤션
-- `HexagonalArchitectureTest` — 위 규칙을 ArchUnit으로 강제 (`./gradlew build`에 포함)
-- `scripts/new-service.sh <service> <port> [--with amqp,restclient]` — 서비스 저장소 생성 (로컬 `git init`만)
-- 공통 설정: 보안 베이스라인(SecurityConfig), 공통 에러 응답(`GlobalExceptionHandler`), Flyway, Actuator, graceful shutdown, `.env.example` + `scripts/run-local.sh`
+## 서비스 생성
+
+템플릿 레포에서 실행합니다. 아래 예시는 형제 디렉터리 `../dukkaebi-catalog-service`에 독립 Git 레포를 만듭니다. 서비스명은 소문자 영문으로 지정합니다.
 
 ```bash
-./gradlew build
+./scripts/new-service.sh catalog 8084
 ```
+
+RabbitMQ를 쓰는 서비스는 `--with amqp`, 다른 서비스에 HTTP 요청을 보내는 서비스는 `--with restclient`를 지정합니다. 둘 다 쓰면 `--with amqp,restclient`입니다. `--out <디렉터리>`로 서비스 레포를 만들 상위 디렉터리를 정할 수 있습니다.
+
+생성 기준은 체크아웃한 **커밋**입니다. 생성물의 `.dukkaebi-template`에 원본 커밋, 서비스명, 포트, 선택 기능이 기록됩니다. 첫 서비스 커밋에 이 파일을 함께 넣어야 이후에도 같은 조건으로 변경분을 구할 수 있습니다.
+
+생성한 레포에서 `./gradlew check bootJar`로 빌드할 수 있습니다. 로컬 실행 시 `.env.example`을 `.env`로 복사해 서비스 DB 계정에 맞게 채우고 `./scripts/run-local.sh`를 실행합니다. 새 서비스의 DB와 계정은 인프라 레포에서 생성합니다.
+
+## 기존 서비스에 공통 변경 반영
+
+예를 들어 템플릿의 예외 처리기가 바뀌었고 제출 서비스에는 자체 503 처리가 있을 수 있습니다. `template-diff.sh`는 그 서비스의 이름·포트·옵션으로 예전 커밋과 새 커밋을 각각 생성해 두 결과 사이의 Git 패치를 출력합니다. 서비스 작업 디렉터리는 읽기만 합니다.
+
+템플릿 레포에서 다음을 실행합니다. 마지막 인자로 반영할 태그 또는 커밋을 지정할 수 있고, 생략하면 템플릿의 현재 커밋을 사용합니다.
+
+```bash
+./scripts/template-diff.sh ../dukkaebi-catalog-service > /tmp/catalog-template.patch
+git -C ../dukkaebi-catalog-service apply --stat -p2 /tmp/catalog-template.patch
+git -C ../dukkaebi-catalog-service apply --check -p2 /tmp/catalog-template.patch
+```
+
+패치가 비어 있으면 이미 그 커밋을 사용 중입니다. 확인을 통과하면 서비스의 작업 브랜치에서 `git apply -p2 /tmp/catalog-template.patch`를 실행하고 변경분과 테스트 결과를 같은 PR에서 리뷰합니다. 같은 줄을 서비스에서도 편집해 검사가 실패하면 패치를 보고 두 변경을 합칩니다. 이때 `.dukkaebi-template`의 기준 커밋도 함께 반영합니다.
+
+기존 user·problem·submission 초안은 버전 기록을 도입하기 전에 만든 레포입니다. 처음 한 번은 해당 서비스명·포트·옵션으로 현재 템플릿을 임시 경로에 생성해 공통 파일을 대조합니다. 서비스별 코드와 마이그레이션을 보존하면서 공통 변경을 검토한 뒤 그 생성물의 `.dukkaebi-template`를 함께 커밋하면 다음부터 같은 절차를 쓸 수 있습니다. Gateway는 별도 WebFlux 프로젝트입니다.
+
+## 템플릿 변경 검증
+
+`./gradlew check bootJar`는 템플릿 자체의 스타일·테스트·빌드를 검사합니다. `./scripts/test-template.sh`와 GitHub Actions의 템플릿 검증은 서비스명과 선택 의존성을 적용한 생성물도 검사합니다. 생성기 검증에는 릴리스할 변경이 들어 있는 Git 커밋을 사용합니다.
+
+패키지 구조, 서비스 간 통신과 오류 형식은 [서비스 컨벤션](docs/CONVENTIONS.md)에 있습니다.

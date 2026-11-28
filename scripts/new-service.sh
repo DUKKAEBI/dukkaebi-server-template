@@ -1,58 +1,96 @@
 #!/usr/bin/env bash
-# Generate a new Dukkaebi service repo (LOCAL only: git init, no remote) from this template.
-#
-#   scripts/new-service.sh <service> <port> [--with amqp,restclient] [--out <dir>]
-#
-#   <service>   short lowercase name, e.g. user  -> repo dukkaebi-user-service, package com.ducami.user
-#   <port>      HTTP port, e.g. 8081
+# Generate a local service from the checked-out template commit. No remote is configured.
+# Usage: scripts/new-service.sh <service> <port> [--with amqp,restclient] [--out <dir>]
 set -euo pipefail
 
-SERVICE="${1:?usage: new-service.sh <service> <port> [--with amqp,restclient] [--out dir]}"
-PORT="${2:?port required}"
+fail() { echo "$*" >&2; exit 1; }
+
+[[ $# -ge 2 ]] || fail "usage: new-service.sh <service> <port> [--with amqp,restclient] [--out dir]"
+SERVICE="$1"
+PORT="$2"
 shift 2
+[[ "$SERVICE" =~ ^[a-z]+$ ]] || fail "service must be [a-z]+"
+case "$SERVICE" in
+  abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|false|final|finally|float|for|goto|if|implements|import|instanceof|int|interface|long|native|new|null|package|private|protected|public|return|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|true|try|void|volatile|while)
+    fail "service must be a valid Java package name" ;;
+esac
+[[ "$PORT" =~ ^[0-9]{1,5}$ ]] || fail "port must be a number from 1 to 65535"
+PORT=$((10#$PORT))
+(( PORT > 0 && PORT <= 65535 )) || fail "port must be a number from 1 to 65535"
+
+TEMPLATE_DIR="$(cd "$(dirname "$0")/.." && pwd -P)"
+OUT="$(dirname "$TEMPLATE_DIR")"
 WITH=""
-OUT="$(cd "$(dirname "$0")/../.." && pwd)"
-while [[ $# -gt 0 ]]; do
+while (( $# )); do
   case "$1" in
-    --with) WITH="$2"; shift 2 ;;
-    --out) OUT="$2"; shift 2 ;;
-    *) echo "unknown arg $1" >&2; exit 1 ;;
+    --with)
+      [[ $# -ge 2 && "$2" =~ ^(amqp|restclient)(,(amqp|restclient))*$ ]] ||
+        fail "--with expects a comma-separated list of amqp,restclient"
+      [[ -z "$WITH" ]] || fail "--with may be specified only once"
+      WITH="$2"
+      ;;
+    --out)
+      [[ $# -ge 2 && -n "$2" && "$2" != --* ]] || fail "--out requires a directory"
+      OUT="$2"
+      ;;
+    *) fail "unknown argument: $1" ;;
   esac
+  shift 2
 done
-[[ "$SERVICE" =~ ^[a-z]+$ ]] || { echo "service must be [a-z]+" >&2; exit 1; }
 
-TEMPLATE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+mkdir -p -- "$OUT"
+OUT="$(cd -- "$OUT" && pwd -P)"
+REPO_NAME="dukkaebi-$SERVICE-service"
+DEST="$OUT/$REPO_NAME"
+[[ ! -e "$DEST" && ! -L "$DEST" ]] || fail "$DEST already exists"
+
+# Build on the destination filesystem; publish the completed repo with a single rename.
+STAGE="$(mktemp -d "$OUT/.$REPO_NAME.XXXXXXXX")"
+trap 'rm -rf -- "$STAGE"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+REPO="$STAGE/$REPO_NAME"
+mkdir "$REPO"
+REVISION="$(git -C "$TEMPLATE_DIR" rev-parse --verify HEAD)"
+git -C "$TEMPLATE_DIR" archive "$REVISION" -- . \
+  ':(exclude)scripts/new-service.sh' ':(exclude,glob)**/.env' ':(exclude,glob)**/.env.*' \
+  ':(exclude,glob)**/*.key' ':(exclude,glob)**/*.pem' | tar -xf - -C "$REPO"
+git -C "$TEMPLATE_DIR" show "$REVISION:.env.example" > "$REPO/.env.example"
+
+cd "$REPO"
 CAP="$(tr '[:lower:]' '[:upper:]' <<<"${SERVICE:0:1}")${SERVICE:1}"
-DEST="$OUT/dukkaebi-$SERVICE-service"
-[[ -e "$DEST" ]] && { echo "$DEST already exists" >&2; exit 1; }
+if [[ "$SERVICE" != template ]]; then
+  for root in main test; do
+    dir="src/$root/java/com/ducami"
+    mv "$dir/template" "$dir/$SERVICE"
+  done
+  mv "src/main/java/com/ducami/$SERVICE/TemplateApplication.java" \
+     "src/main/java/com/ducami/$SERVICE/${CAP}Application.java"
+fi
 
-mkdir -p "$DEST"
-tar -C "$TEMPLATE_DIR" \
-  --exclude=.git --exclude=build --exclude=.gradle --exclude=.env --exclude='.env.*' \
-  --exclude=scripts/new-service.sh -cf - . | tar -C "$DEST" -xf -
-cp "$TEMPLATE_DIR/.env.example" "$DEST/.env.example"
+# Redirect through a temporary file so BSD and GNU sed follow the same code path.
+rewrite() {
+  local file="$1"
+  shift
+  sed "$@" "$file" > "$STAGE/rendered"
+  cat "$STAGE/rendered" > "$file"
+}
+rewrite .env.example -e "s/TEMPLATE_PORT/$PORT/g" -e "s/template_db/${SERVICE}_db/g" -e "s/template_svc/${SERVICE}_svc/g"
+rewrite Dockerfile -e "s/TEMPLATE_PORT/$PORT/g"
+rewrite settings.gradle.kts -e "s/dukkaebi-template-service/$REPO_NAME/g"
+rewrite src/main/resources/application.yml -e "s/TEMPLATE_PORT/$PORT/g" -e "s/dukkaebi-template-service/$REPO_NAME/g" \
+  -e "s/template_db/${SERVICE}_db/g" -e "s/template_svc/${SERVICE}_svc/g"
+while IFS= read -r -d '' file; do
+  rewrite "$file" -e "s/com\.ducami\.template/com.ducami.$SERVICE/g" -e "s/TemplateApplication/${CAP}Application/g"
+done < <(find src -type f -name '*.java' -print0)
 
-# rename package directories
-for root in main test; do
-  d="$DEST/src/$root/java/com/ducami"
-  [[ -d "$d/template" ]] && mv "$d/template" "$d/$SERVICE"
+for feature in amqp restclient; do
+  [[ ",$WITH," == *",$feature,"* ]] || continue
+  rewrite build.gradle.kts -e "/\/\/ @$feature\$/s/^    \/\/ /    /"
 done
-mv "$DEST/src/main/java/com/ducami/$SERVICE/TemplateApplication.java" \
-   "$DEST/src/main/java/com/ducami/$SERVICE/${CAP}Application.java"
-
-# rewrite contents
-grep -rlE 'template|Template|TEMPLATE_PORT' "$DEST" --exclude-dir=.git --exclude-dir=gradle --exclude=gradlew --exclude='*.jar' --exclude=README.md --exclude-dir=docs \
-  | while read -r f; do
-      sed -i -e "s/TEMPLATE_PORT/$PORT/g" -e "s/Template/$CAP/g" -e "s/template/$SERVICE/g" "$f"
-    done
-
-# optional features
-IFS=',' read -ra FEATURES <<<"$WITH"
-for feat in "${FEATURES[@]}"; do
-  [[ -z "$feat" ]] && continue
-  sed -i "s#^    // \(implementation(.*) // @$feat\)\$#    \1#" "$DEST/build.gradle.kts"
-  if [[ "$feat" == "amqp" ]]; then
-    cat >> "$DEST/src/main/resources/application.yml" <<'YML'
+if [[ ",$WITH," == *,amqp,* ]]; then
+  cat >> src/main/resources/application.yml <<'YML'
 
 # RabbitMQ (credentials from environment, no defaults)
 ---
@@ -63,11 +101,10 @@ spring:
     username: ${RABBITMQ_USER}
     password: ${RABBITMQ_PASSWORD}
 YML
-  fi
-done
+fi
 
-cat > "$DEST/README.md" <<EOT
-# dukkaebi-$SERVICE-service
+cat > README.md <<EOT
+# $REPO_NAME
 
 Port \`$PORT\` · package \`com.ducami.$SERVICE\` · generated from \`dukkaebi-spring-template\`.
 Architecture/convention rules: [docs/CONVENTIONS.md](docs/CONVENTIONS.md) (enforced by ArchUnit).
@@ -79,8 +116,13 @@ scripts/run-local.sh      # exports .env, then bootRun
 \`\`\`
 EOT
 
-cd "$DEST"
+git config --file .dukkaebi-template template.revision "$REVISION"
+git config --file .dukkaebi-template template.service "$SERVICE"
+git config --file .dukkaebi-template template.port "$PORT"
+git config --file .dukkaebi-template template.features "$WITH"
 git init -q -b main
-git config user.name "dukkaebi-local"
-git config user.email "dukkaebi-local@localhost"
+
+cd "$OUT"
+mv -n "$REPO" "$OUT/"
+[[ ! -d "$REPO" ]] || fail "$DEST already exists"
 echo "created $DEST (local git repo, no remote)"
