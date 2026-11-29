@@ -1,6 +1,6 @@
 # dukkaebi-spring-template
 
-두깨비의 Spring MVC 서비스용 초기 프로젝트입니다. Java 21, Gradle Wrapper, PostgreSQL/JPA와 Flyway, 입력 검증, 공통 예외 응답, Actuator, Spotless와 ArchUnit을 포함합니다. 로그인과 토큰 발급은 user-service의 후속 작업입니다. 현재 SecurityConfig는 로컬 개발용으로 요청을 허용합니다.
+두깨비의 Spring MVC 서비스용 초기 프로젝트입니다. Java 21, Gradle Wrapper, PostgreSQL/JPA와 Flyway, 입력 검증, 공통 API 응답, Actuator, Spotless와 ArchUnit을 포함합니다. 컨트롤러는 `ApiResponse`로 성공 응답을 만들고 `GlobalExceptionHandler`가 실패 응답을 구성합니다. 생성·수정 시각을 기록할 JPA 엔티티는 `BaseEntity`를 상속합니다. 로그인과 토큰 발급은 user-service의 후속 작업입니다. 현재 SecurityConfig는 로컬 개발용으로 요청을 허용합니다.
 
 ## 서비스 생성
 
@@ -30,7 +30,7 @@ git -C ../dukkaebi-catalog-service apply --check -p2 /tmp/catalog-template.patch
 
 패치가 비어 있으면 이미 그 커밋을 사용 중입니다. 확인을 통과하면 서비스의 작업 브랜치에서 `git apply -p2 /tmp/catalog-template.patch`를 실행하고 변경분과 테스트 결과를 같은 PR에서 리뷰합니다. 같은 줄을 서비스에서도 편집해 검사가 실패하면 패치를 보고 두 변경을 합칩니다. 이때 `.dukkaebi-template`의 기준 커밋도 함께 반영합니다.
 
-기존 user·problem·submission 초안은 버전 기록을 도입하기 전에 만든 레포입니다. 처음 한 번은 해당 서비스명·포트·옵션으로 현재 템플릿을 임시 경로에 생성해 공통 파일을 대조합니다. 서비스별 코드와 마이그레이션을 보존하면서 공통 변경을 검토한 뒤 그 생성물의 `.dukkaebi-template`를 함께 커밋하면 다음부터 같은 절차를 쓸 수 있습니다. Gateway는 별도 WebFlux 프로젝트입니다.
+기존 user·problem·submission 초안은 버전 기록을 도입하기 전에 만든 레포입니다. 처음 한 번은 해당 서비스명·포트·옵션으로 현재 템플릿을 임시 경로에 생성해 공통 파일을 대조합니다. 서비스별 코드와 마이그레이션을 보존하면서 공통 변경을 검토한 뒤 그 생성물의 `.dukkaebi-template`를 함께 커밋하면 다음부터 같은 절차를 쓸 수 있습니다. 기존 API에 공통 응답을 적용할 때는 서비스 간 HTTP 클라이언트와 프런트엔드도 성공 본문의 `data`, 오류의 `error.code`와 `error.message`를 읽도록 함께 수정합니다. Gateway는 별도 WebFlux 프로젝트입니다.
 
 ## 템플릿 변경 검증
 

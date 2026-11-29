@@ -46,12 +46,27 @@ com.ducami.<service>
 
 출력 포트는 호출하는 유스케이스에서 필요한 기능을 기준으로 묶는다. 문제를 불러오는 `LoadProblemPort`, 채점 작업을 요청하는 `RequestJudgingPort`처럼 이름을 짓는다. 조회와 저장을 따로 쓰는 유스케이스들이 있다면 각각 포트를 두고, 영속성 어댑터 하나가 두 포트를 구현할 수 있다. JPA 엔티티와 도메인 모델의 변환은 그 어댑터가 맡는다.
 
-## 5. 예외 / 에러 응답
-- 각 서비스는 도메인별 enum에 `StatusCode`를 구현한다. `getCode()`는 안정된 코드(보통 enum의 `name()`), `getStatus()`는 HTTP 상태를 나타내는 정수, `getMessage()`는 사용자에게 보여줄 문장을 반환한다. 도메인 패키지는 Spring 타입을 참조하지 않는다.
-- 예를 들어 중복 등록을 표현하는 `ProblemStatusCode.PROBLEM_ALREADY_EXISTS`를 정의한 서비스는 `throw new DomainException(ProblemStatusCode.PROBLEM_ALREADY_EXISTS)`로 409를 응답한다. 기존 `NotFoundException(code, message)`과 `InvalidInputException(code, message)`도 각각 404와 400으로 처리한다.
-- `adapter.in.web.GlobalExceptionHandler`가 공통 응답으로 변환: `{"code": "...", "message": "..."}`.
-- 에러 코드는 서비스별로 관리 (`USER_NOT_FOUND`, `INVALID_INPUT` …), 형식만 통일. 검증 실패 = `INVALID_INPUT`.
-- Spring MVC가 결정한 HTTP 상태와 헤더를 보존한다. 지원하지 않는 메서드는 405와 `Allow` 헤더, 지원하지 않는 요청 미디어 타입은 415로 응답한다. 처리하지 못한 예외는 서버에 기록하고 사용자에게는 `INTERNAL_ERROR`와 공통 안내 문구를 보낸다.
+## 5. 성공 / 오류 응답
+
+JSON 컨트롤러는 `ApiResponse<T>`를 반환한다. 조회는 `ApiResponse.success(data)`로 200, 생성은 `ApiResponse.created(data)`로 201을 내려준다. `BaseResponse<T>`가 응답 본문의 모양을 정한다. 예를 들어 문제 조회 결과는 `{"success":true,"data":{"id":42}}`다. 전달할 데이터가 없는 `ApiResponse.success()`는 `{"success":true}`를, `ApiResponse.of(204)`는 본문 없는 204를 반환한다.
+
+도메인 코드는 `throw DomainException.of(statusCode)`를 사용한다. 공통 `DomainStatusCode`에는 `INVALID_INPUT`(400)과 `NOT_FOUND`(404)가 있다. 문제 중복 등록처럼 서비스에 고유한 오류는 해당 서비스의 enum에 `StatusCode`를 구현한다. `getCode()`는 클라이언트가 분기할 코드, `getStatus()`는 HTTP 상태 정수, `getMessage()`는 사용자에게 보여줄 문장이다. 예외에 별도 메시지를 주면 그 문장이 응답에 포함된다.
+
+`GlobalExceptionHandler`가 오류를 `error` 안에 담는다. `code`, `message`, UTC `timestamp`는 항상 포함한다. 요청 필드나 파라미터의 검증 메시지가 있으면 `detail`에 이름별 첫 메시지를 담는다. 예를 들어 문제 제목이 비어 있으면 HTTP 400과 다음 본문을 반환한다.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INVALID_INPUT",
+    "message": "입력값이 올바르지 않습니다.",
+    "detail": { "title": "제목을 입력해 주세요." },
+    "timestamp": "2026-11-29T04:00:00Z"
+  }
+}
+```
+
+잘못된 JSON처럼 필드를 특정할 수 없는 오류는 `detail`을 생략한다. 지원하지 않는 HTTP 메서드는 405와 `Allow` 헤더를 유지한다. 예상하지 못한 예외는 서버 로그에 기록하고 클라이언트에는 500과 `INTERNAL_ERROR`를 반환한다.
 
 ## 6. API
 - 경로 `/api/v1/<resources>` (복수형, kebab-case). 생성 201, 조회 200, 없음 404, 검증 실패 400.
@@ -64,6 +79,7 @@ com.ducami.<service>
 ## 8. 설정 / 비밀
 - 서비스 전용 설정값은 사용하는 어댑터 곁에 `@ConfigurationProperties`를 붙인 `*Properties` record로 묶는다. 예를 들어 사용자 서비스 주소는 HTTP 어댑터의 `UserClientProperties`가 받는다. 메인 클래스의 `@ConfigurationPropertiesScan`이 하위 패키지를 검색한다.
 - 생성 시각이나 마감 시각을 판단하는 서비스는 생성자로 `Clock`을 받고 `clock.instant()`를 사용한다. `ClockConfig`는 UTC 시계를 제공하며 테스트에서는 `Clock.fixed(...)`로 경곗값을 재현한다.
+- 생성·수정 시각을 기록하는 JPA 엔티티는 `adapter.out.persistence.BaseEntity`를 상속한다. Spring Data JPA가 같은 `Clock`으로 처음 저장할 때 두 시각을 채우고 엔티티 변경 시 `updated_at`을 갱신한다. 해당 테이블의 Flyway 마이그레이션에 `created_at`, `updated_at`을 각각 `timestamptz NOT NULL`로 선언한다.
 - `application.yml`(공통), `application-local.yml`, `-dev`, `-prod`. 기본 프로필은 `local`.
 - 비밀값(DB 비밀번호, RabbitMQ 계정, JWT 키)은 **환경변수만**, 기본값 없음. 저장소에는 `.env.example`만 커밋, `.env`는 git 제외.
 - Spring은 `.env`를 자동으로 읽지 않는다 → `scripts/run-local.sh`(export 후 bootRun) 또는 IDE/Compose로 주입.

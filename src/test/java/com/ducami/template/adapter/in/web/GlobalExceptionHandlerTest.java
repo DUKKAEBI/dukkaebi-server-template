@@ -2,6 +2,7 @@ package com.ducami.template.adapter.in.web;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -10,32 +11,79 @@ import com.ducami.template.domain.exception.DomainException;
 import com.ducami.template.domain.exception.InvalidInputException;
 import com.ducami.template.domain.exception.NotFoundException;
 import com.ducami.template.domain.exception.StatusCode;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 class GlobalExceptionHandlerTest {
 
-  private final MockMvc mvc =
-      MockMvcBuilders.standaloneSetup(new ExampleController())
-          .setControllerAdvice(new GlobalExceptionHandler())
-          .build();
+  private static final Instant REQUEST_TIME = Instant.parse("2026-01-02T03:04:05Z");
+  private static final String ITEM_RESPONSE = "{\"success\":true,\"data\":{\"name\":\"두깨비\"}}";
+  private final MockMvc mvc = mvcWithClock(Clock.fixed(REQUEST_TIME, ZoneOffset.UTC));
+
+  private static MockMvc mvcWithClock(Clock clock) {
+    return MockMvcBuilders.standaloneSetup(new ExampleController())
+        .setControllerAdvice(new GlobalExceptionHandler(clock))
+        .build();
+  }
+
+  private static ResultMatcher errorWithoutDetail(String code, String message) {
+    return content()
+        .json(
+            """
+            {"success":false,"error":{"code":"%s","message":"%s","timestamp":"%s"}}
+            """
+                .formatted(code, message, REQUEST_TIME),
+            JsonCompareMode.STRICT);
+  }
+
+  @Test
+  void request_getItem_returns200WithData() throws Exception {
+    mvc.perform(get("/example/item"))
+        .andExpect(status().isOk())
+        .andExpect(content().json(ITEM_RESPONSE, JsonCompareMode.STRICT));
+  }
+
+  @Test
+  void request_createItem_returns201WithData() throws Exception {
+    mvc.perform(
+            post("/example").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"두깨비\"}"))
+        .andExpect(status().isCreated())
+        .andExpect(content().json(ITEM_RESPONSE, JsonCompareMode.STRICT));
+  }
+
+  @Test
+  void request_withoutData_returns200AndOmitsDataAndError() throws Exception {
+    mvc.perform(get("/example/empty"))
+        .andExpect(status().isOk())
+        .andExpect(content().json("{\"success\":true}", JsonCompareMode.STRICT));
+  }
 
   @Test
   void request_unsupportedMethod_returns405WithAllowHeader() throws Exception {
     mvc.perform(get("/example"))
         .andExpect(status().isMethodNotAllowed())
         .andExpect(header().string(HttpHeaders.ALLOW, "POST"))
-        .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
-        .andExpect(jsonPath("$.message").value("이 경로에서 지원하지 않는 HTTP 메서드입니다."));
+        .andExpect(errorWithoutDetail("METHOD_NOT_ALLOWED", "이 경로에서 지원하지 않는 HTTP 메서드입니다."));
   }
 
   @Test
@@ -43,8 +91,7 @@ class GlobalExceptionHandlerTest {
     mvc.perform(post("/example").contentType(MediaType.TEXT_PLAIN).content("hello"))
         .andExpect(status().isUnsupportedMediaType())
         .andExpect(header().string(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE))
-        .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"))
-        .andExpect(jsonPath("$.message").value("지원하지 않는 요청 본문 형식입니다."));
+        .andExpect(errorWithoutDetail("UNSUPPORTED_MEDIA_TYPE", "지원하지 않는 요청 본문 형식입니다."));
   }
 
   @Test
@@ -55,41 +102,89 @@ class GlobalExceptionHandlerTest {
                 .accept(MediaType.TEXT_PLAIN)
                 .content("{}"))
         .andExpect(status().isNotAcceptable())
-        .andExpect(jsonPath("$.code").value("NOT_ACCEPTABLE"))
-        .andExpect(jsonPath("$.message").value("요청한 형식으로 응답할 수 없습니다."));
+        .andExpect(errorWithoutDetail("NOT_ACCEPTABLE", "요청한 형식으로 응답할 수 없습니다."));
   }
 
   @Test
   void request_unreadableJson_returnsInvalidInput() throws Exception {
     mvc.perform(post("/example").contentType(MediaType.APPLICATION_JSON).content("{"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.message").value("입력값이 올바르지 않습니다."));
+        .andExpect(errorWithoutDetail("INVALID_INPUT", "입력값이 올바르지 않습니다."));
   }
 
   @Test
   void domainError_serviceConflictCode_returnsDeclared409() throws Exception {
     mvc.perform(get("/example/conflict"))
         .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.code").value("ALREADY_EXISTS"))
-        .andExpect(jsonPath("$.message").value("이미 등록된 항목입니다."));
+        .andExpect(errorWithoutDetail("ALREADY_EXISTS", "이미 등록된 항목입니다."));
   }
 
   @Test
   void domainError_notFoundException_returnsOriginalCodeAnd404() throws Exception {
     mvc.perform(get("/example/missing"))
         .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"))
-        .andExpect(jsonPath("$.message").value("항목을 찾을 수 없습니다."));
+        .andExpect(errorWithoutDetail("ITEM_NOT_FOUND", "항목을 찾을 수 없습니다."));
   }
 
   @Test
   void domainError_invalidInputException_returnsOriginalCodeAnd400() throws Exception {
     mvc.perform(get("/example/invalid"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_NAME"))
-        .andExpect(jsonPath("$.message").value("이름을 입력해 주세요."));
+        .andExpect(errorWithoutDetail("INVALID_NAME", "이름을 입력해 주세요."));
   }
+
+  @Test
+  void request_invalidField_returnsFieldMessageAndTimestamp() throws Exception {
+    String expected =
+        """
+        {
+          "success": false,
+          "error": {
+            "code": "INVALID_INPUT",
+            "message": "입력값이 올바르지 않습니다.",
+            "detail": {"name":"이름을 입력해 주세요."},
+            "timestamp": "%s"
+          }
+        }
+        """
+            .formatted(REQUEST_TIME);
+    mvc.perform(post("/example").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().json(expected, JsonCompareMode.STRICT));
+  }
+
+  @Test
+  void request_invalidQueryParameter_returnsParameterMessage() throws Exception {
+    mvc.perform(get("/example/page").param("page", "0"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.error.detail.page").value("페이지는 1 이상이어야 합니다."));
+  }
+
+  @Test
+  void unexpected_failure_returnsOnlyPublicErrorFields() throws Exception {
+    mvc.perform(get("/example/failure"))
+        .andExpect(status().isInternalServerError())
+        .andExpect(errorWithoutDetail("INTERNAL_ERROR", "서버 오류가 발생했습니다."));
+  }
+
+  @Test
+  void unexpected_failure_readsClockOnEachResponse() throws Exception {
+    AtomicReference<Instant> now = new AtomicReference<>(REQUEST_TIME);
+    InstantSource time = now::get;
+    MockMvc changingMvc = mvcWithClock(time.withZone(ZoneOffset.UTC));
+    changingMvc
+        .perform(get("/example/failure"))
+        .andExpect(jsonPath("$.error.timestamp").value(REQUEST_TIME.toString()));
+
+    Instant later = REQUEST_TIME.plusSeconds(10);
+    now.set(later);
+    changingMvc
+        .perform(get("/example/failure"))
+        .andExpect(jsonPath("$.error.timestamp").value(later.toString()));
+  }
+
+  record ExampleForm(@NotBlank(message = "이름을 입력해 주세요.") String name) {}
 
   @TestComponent
   @RestController
@@ -98,11 +193,34 @@ class GlobalExceptionHandlerTest {
         path = "/example",
         consumes = MediaType.APPLICATION_JSON_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE)
-    void receive(@RequestBody Map<String, String> body) {}
+    ApiResponse<ExampleForm> receive(@Valid @RequestBody ExampleForm body) {
+      return ApiResponse.created(body);
+    }
+
+    @GetMapping("/example/item")
+    ApiResponse<Map<String, String>> getItem() {
+      return ApiResponse.success(Map.of("name", "두깨비"));
+    }
+
+    @GetMapping("/example/empty")
+    ApiResponse<Void> empty() {
+      return ApiResponse.success();
+    }
+
+    @GetMapping("/example/page")
+    ApiResponse<Integer> page(
+        @RequestParam("page") @Min(value = 1, message = "페이지는 1 이상이어야 합니다.") int pageNumber) {
+      return ApiResponse.success(pageNumber);
+    }
+
+    @GetMapping("/example/failure")
+    void failure() {
+      throw new IllegalStateException("internal diagnostic for logging only");
+    }
 
     @GetMapping("/example/conflict")
     void conflict() {
-      throw new DomainException(ExampleStatusCode.ALREADY_EXISTS);
+      throw DomainException.of(ExampleStatusCode.ALREADY_EXISTS);
     }
 
     @GetMapping("/example/missing")
