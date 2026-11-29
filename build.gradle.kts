@@ -60,6 +60,10 @@ tasks.withType<Test> {
     systemProperty("user.timezone", "UTC")
 }
 
+tasks.bootJar {
+    archiveFileName.set("app.jar")
+}
+
 spotless {
     java {
         target("src/**/*.java")

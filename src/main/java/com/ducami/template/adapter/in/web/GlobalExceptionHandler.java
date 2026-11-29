@@ -1,7 +1,6 @@
 package com.ducami.template.adapter.in.web;
 
 import com.ducami.template.domain.exception.DomainException;
-import com.ducami.template.domain.exception.NotFoundException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,15 +21,9 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   private static final ErrorResponse INTERNAL_ERROR =
       new ErrorResponse("INTERNAL_ERROR", "서버 오류가 발생했습니다.");
 
-  @ExceptionHandler(NotFoundException.class)
-  ResponseEntity<ErrorResponse> notFound(NotFoundException e) {
-    return ResponseEntity.status(HttpStatus.NOT_FOUND)
-        .body(new ErrorResponse(e.code(), e.getMessage()));
-  }
-
   @ExceptionHandler(DomainException.class)
   ResponseEntity<ErrorResponse> domain(DomainException e) {
-    return ResponseEntity.badRequest().body(new ErrorResponse(e.code(), e.getMessage()));
+    return ResponseEntity.status(e.status()).body(new ErrorResponse(e.code(), e.getMessage()));
   }
 
   @Override

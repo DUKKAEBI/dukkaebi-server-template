@@ -11,6 +11,6 @@ FROM eclipse-temurin:21-jre
 RUN useradd --system --uid 1001 app
 USER app
 WORKDIR /app
-COPY --from=build /workspace/build/libs/*.jar app.jar
+COPY --from=build /workspace/build/libs/app.jar app.jar
 EXPOSE TEMPLATE_PORT
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

@@ -63,4 +63,5 @@ expect_rejection invalid 8083 --with unknown
 
 for repo in "$basic" "$messaging"; do
   (cd "$repo" && ./gradlew --no-daemon check bootJar "$@")
+  [[ -s "$repo/build/libs/app.jar" ]] || fail "missing executable jar for $repo"
 done
