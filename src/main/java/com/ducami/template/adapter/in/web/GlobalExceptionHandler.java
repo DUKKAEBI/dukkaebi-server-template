@@ -1,7 +1,7 @@
 package com.ducami.template.adapter.in.web;
 
+import com.ducami.template.domain.exception.CommonStatusCode;
 import com.ducami.template.domain.exception.DomainException;
-import com.ducami.template.domain.exception.DomainStatusCode;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,33 +70,21 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(Exception.class)
   ApiResponse<Void> unexpected(Exception ex) {
     log.error("Unhandled exception", ex);
-    return ApiResponse.error(500, internalError());
+    return ApiResponse.error(
+        CommonStatusCode.INTERNAL_ERROR.getStatus(),
+        ErrorResponse.internalServerError(clock.instant()));
   }
 
   private ErrorResponse httpError(HttpStatusCode statusCode, Exception ex) {
+    var common = CommonStatusCode.fromHttpStatus(statusCode.value());
+    if (common.isPresent()) {
+      var code = common.get();
+      var detail = code == CommonStatusCode.INVALID_INPUT ? validationDetail(ex) : null;
+      return new ErrorResponse(code, detail, clock.instant());
+    }
     HttpStatus status = HttpStatus.resolve(statusCode.value());
-    if (status == HttpStatus.BAD_REQUEST) {
-      var invalid = DomainStatusCode.INVALID_INPUT;
-      return new ErrorResponse(
-          invalid.getCode(), invalid.getMessage(), validationDetail(ex), clock.instant());
-    }
-    if (status == HttpStatus.INTERNAL_SERVER_ERROR) {
-      return internalError();
-    }
-    String message =
-        switch (status) {
-          case NOT_FOUND -> "요청한 경로를 찾을 수 없습니다.";
-          case METHOD_NOT_ALLOWED -> "이 경로에서 지원하지 않는 HTTP 메서드입니다.";
-          case NOT_ACCEPTABLE -> "요청한 형식으로 응답할 수 없습니다.";
-          case UNSUPPORTED_MEDIA_TYPE -> "지원하지 않는 요청 본문 형식입니다.";
-          case null, default -> "요청을 처리할 수 없습니다.";
-        };
     String code = status == null ? "HTTP_" + statusCode.value() : status.name();
-    return new ErrorResponse(code, message, null, clock.instant());
-  }
-
-  private ErrorResponse internalError() {
-    return new ErrorResponse("INTERNAL_ERROR", "서버 오류가 발생했습니다.", null, clock.instant());
+    return new ErrorResponse(code, "요청을 처리할 수 없습니다.", null, clock.instant());
   }
 
   private static @Nullable Map<String, String> validationDetail(Exception ex) {
@@ -146,6 +134,6 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   private static String validationMessage(MessageSourceResolvable error) {
     return Objects.requireNonNullElse(
-        error.getDefaultMessage(), DomainStatusCode.INVALID_INPUT.getMessage());
+        error.getDefaultMessage(), CommonStatusCode.INVALID_INPUT.getMessage());
   }
 }

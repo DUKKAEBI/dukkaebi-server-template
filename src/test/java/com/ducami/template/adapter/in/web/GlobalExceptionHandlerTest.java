@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ducami.template.domain.exception.CommonStatusCode;
 import com.ducami.template.domain.exception.DomainException;
 import com.ducami.template.domain.exception.InvalidInputException;
 import com.ducami.template.domain.exception.NotFoundException;
@@ -21,8 +22,11 @@ import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,6 +37,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 class GlobalExceptionHandlerTest {
 
@@ -117,6 +122,26 @@ class GlobalExceptionHandlerTest {
     mvc.perform(get("/example/conflict"))
         .andExpect(status().isConflict())
         .andExpect(errorWithoutDetail("ALREADY_EXISTS", "이미 등록된 항목입니다."));
+  }
+
+  @Test
+  void domainError_commonForbiddenCode_returns403() throws Exception {
+    mvc.perform(get("/example/forbidden"))
+        .andExpect(status().isForbidden())
+        .andExpect(errorWithoutDetail("FORBIDDEN", "요청을 수행할 권한이 없습니다."));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "429, TOO_MANY_REQUESTS, 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+    "410, GONE, 요청을 처리할 수 없습니다.",
+    "499, HTTP_499, 요청을 처리할 수 없습니다."
+  })
+  void httpError_responseStatusException_preservesStatusAndPublicMessage(
+      int httpStatus, String code, String message) throws Exception {
+    mvc.perform(get("/example/status").param("status", Integer.toString(httpStatus)))
+        .andExpect(status().is(httpStatus))
+        .andExpect(errorWithoutDetail(code, message));
   }
 
   @Test
@@ -221,6 +246,16 @@ class GlobalExceptionHandlerTest {
     @GetMapping("/example/conflict")
     void conflict() {
       throw DomainException.of(ExampleStatusCode.ALREADY_EXISTS);
+    }
+
+    @GetMapping("/example/forbidden")
+    void forbidden() {
+      throw DomainException.of(CommonStatusCode.FORBIDDEN);
+    }
+
+    @GetMapping("/example/status")
+    void responseStatus(@RequestParam("status") int status) {
+      throw new ResponseStatusException(HttpStatusCode.valueOf(status), "internal diagnostic");
     }
 
     @GetMapping("/example/missing")
