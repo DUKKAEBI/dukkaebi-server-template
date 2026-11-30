@@ -12,7 +12,7 @@
 
 RabbitMQ를 쓰는 서비스는 `--with amqp`, 다른 서비스에 HTTP 요청을 보내는 서비스는 `--with restclient`를 지정합니다. 둘 다 쓰면 `--with amqp,restclient`입니다. `--out <디렉터리>`로 서비스 레포를 만들 상위 디렉터리를 정할 수 있습니다.
 
-생성 기준은 체크아웃한 **커밋**입니다. 생성물의 `.dukkaebi-template`에 원본 커밋, 서비스명, 포트, 선택 기능이 기록됩니다. 첫 서비스 커밋에 이 파일을 함께 넣어야 이후에도 같은 조건으로 변경분을 구할 수 있습니다.
+생성 기준은 체크아웃한 **커밋**입니다. 생성기는 서비스 이름을 적용한 뒤 Gradle Wrapper로 Java 소스를 포맷합니다. 생성 단계부터 JDK 21을 사용하고, 첫 실행 시 Gradle과 플러그인을 내려받을 수 있어야 합니다. 생성물의 `.dukkaebi-template`에 원본 커밋, 서비스명, 포트, 선택 기능이 기록됩니다. 첫 서비스 커밋에 이 파일을 함께 넣어야 이후에도 같은 조건으로 변경분을 구할 수 있습니다.
 
 생성한 레포에서 `./gradlew check bootJar`를 실행하면 Dockerfile이 사용하는 `build/libs/app.jar`가 생성됩니다. 로컬 실행 시 `.env.example`을 `.env`로 복사해 서비스 DB 계정에 맞게 채우고 `./scripts/run-local.sh`를 실행합니다. 새 서비스의 DB와 계정은 인프라 레포에서 생성합니다.
 

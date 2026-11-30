@@ -116,6 +116,10 @@ scripts/run-local.sh      # exports .env, then bootRun
 \`\`\`
 EOT
 
+# Renaming Java classes can change line wrapping even when the template passes Spotless.
+./gradlew --quiet --project-cache-dir "$STAGE/gradle-cache" spotlessApply
+rm -rf -- build
+
 git config --file .dukkaebi-template template.revision "$REVISION"
 git config --file .dukkaebi-template template.service "$SERVICE"
 git config --file .dukkaebi-template template.port "$PORT"

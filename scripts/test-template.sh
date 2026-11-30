@@ -32,18 +32,20 @@ check_service() {
   grep -Fxq "SERVER_PORT=$port" "$repo/.env.example" || fail "incorrect port in .env.example"
   grep -Fxq "EXPOSE $port" "$repo/Dockerfile" || fail "incorrect Docker port"
   [[ -d "$repo/.git" && -d "$repo/src/main/java/com/ducami/$name" ]] || fail "missing repository or package"
+  [[ ! -e "$repo/build" && ! -e "$repo/.gradle" ]] || fail "generated project contains Gradle output"
   [[ -f "$repo/.github/workflows/ci.yml" ]] || fail "generated project has no service CI"
   [[ ! -e "$repo/.github/workflows/template.yml" && ! -e "$repo/scripts/test-template.sh" ]] ||
     fail "template-only CI was copied to a service"
 }
 
 "$generate" user 8081 --out "$output"
-"$generate" submission 8082 --with amqp,restclient --out "$output"
+# A longer application class name changes where Google Java Format wraps a line.
+"$generate" notificationscheduler 8082 --with amqp,restclient --out "$output"
 check_service user 8081 ""
-check_service submission 8082 amqp,restclient
+check_service notificationscheduler 8082 amqp,restclient
 
 basic="$output/dukkaebi-user-service"
-messaging="$output/dukkaebi-submission-service"
+messaging="$output/dukkaebi-notificationscheduler-service"
 for dependency in amqp restclient; do
   pattern="^[[:space:]]*implementation\(\"org\.springframework\.boot:spring-boot-starter-$dependency\"\)"
   if grep -Eq "$pattern" "$basic/build.gradle.kts"; then

@@ -24,12 +24,11 @@ class SecurityConfig {
     return http.csrf(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .authorizeHttpRequests(
-            auth ->
-                auth.requestMatchers("/actuator/health/**", "/actuator/info")
-                    .permitAll()
-                    .anyRequest()
-                    .permitAll()) // TODO(auth): authenticated() once JWT policy is decided
+        .authorizeHttpRequests(auth ->
+            auth.requestMatchers("/actuator/health/**", "/actuator/info")
+                .permitAll()
+                .anyRequest()
+                .permitAll()) // TODO(auth): authenticated() once JWT policy is decided
         .build();
   }
 }

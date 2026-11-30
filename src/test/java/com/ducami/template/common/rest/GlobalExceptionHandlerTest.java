@@ -156,7 +156,8 @@ class GlobalExceptionHandlerTest {
             .andExpect(jsonPath("$.error.message").value("이미 등록된 항목입니다."))
             .andExpect(jsonPath("$.error.detail").doesNotHaveJsonPath())
             .andReturn();
-    String timestamp = JsonPath.read(result.getResponse().getContentAsString(), "$.error.timestamp");
+    String timestamp =
+        JsonPath.read(result.getResponse().getContentAsString(), "$.error.timestamp");
     assertDoesNotThrow(() -> Instant.parse(timestamp));
   }
 
@@ -219,7 +220,8 @@ class GlobalExceptionHandlerTest {
         }
         """
             .formatted(REQUEST_TIME);
-    mvc.perform(post("/example").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \"}"))
+    mvc.perform(
+            post("/example").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \"}"))
         .andExpect(status().isBadRequest())
         .andExpect(content().json(expected, JsonCompareMode.STRICT));
   }
@@ -315,7 +317,8 @@ class GlobalExceptionHandlerTest {
   void temporaryFailures_return503WithRetryAfterOneSecond() throws Exception {
     var failures =
         List.of(
-            new MultipartException("upload failed", new IllegalStateException(new IOException("disk"))),
+            new MultipartException(
+                "upload failed", new IllegalStateException(new IOException("disk"))),
             new PessimisticLockingFailureException("lock unavailable"),
             new DataAccessResourceFailureException("database unavailable"),
             new CannotCreateTransactionException("no connection"));
