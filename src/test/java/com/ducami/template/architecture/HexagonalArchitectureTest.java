@@ -26,7 +26,7 @@ class HexagonalArchitectureTest {
 
   private static final String SERVICE_PACKAGE = TemplateApplication.class.getPackageName();
   private static final String COMMON_EXCEPTION = SERVICE_PACKAGE + ".common.exception..";
-  private static final String COMMON_WEB = SERVICE_PACKAGE + ".common.web..";
+  private static final String COMMON_REST = SERVICE_PACKAGE + ".common.rest..";
   private static final String COMMON_PERSISTENCE = SERVICE_PACKAGE + ".common.persistence..";
   private static final String TRANSACTIONAL =
       "org.springframework.transaction.annotation.Transactional";
@@ -58,7 +58,7 @@ class HexagonalArchitectureTest {
               "..application..",
               "..adapter..",
               "..config..",
-              COMMON_WEB,
+              COMMON_REST,
               COMMON_PERSISTENCE,
               "org.springframework..",
               "jakarta..",
@@ -76,7 +76,7 @@ class HexagonalArchitectureTest {
           .resideInAPackage("..application..")
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage("..adapter..", "..config..", COMMON_WEB, COMMON_PERSISTENCE)
+          .resideInAnyPackage("..adapter..", "..config..", COMMON_REST, COMMON_PERSISTENCE)
           .allowEmptyShould(true);
 
   @ArchTest
@@ -152,7 +152,7 @@ class HexagonalArchitectureTest {
   static final ArchRule inbound_adapters_use_ports_not_services_or_outbound_adapters =
       noClasses()
           .that()
-          .resideInAnyPackage("..adapter.in..", COMMON_WEB)
+          .resideInAnyPackage("..adapter.in..", COMMON_REST)
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(
@@ -171,7 +171,7 @@ class HexagonalArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(
-              "..adapter.in..", COMMON_WEB, "..application.service..", "..application.port.in..")
+              "..adapter.in..", COMMON_REST, "..application.service..", "..application.port.in..")
           .allowEmptyShould(true);
 
   @ArchTest

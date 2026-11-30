@@ -1,4 +1,4 @@
-package com.ducami.template.common.web;
+package com.ducami.template.common.rest;
 
 import com.ducami.template.common.exception.CommonStatusCode;
 import com.ducami.template.common.exception.DomainException;

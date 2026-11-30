@@ -1,4 +1,4 @@
-package com.ducami.template.common.web;
+package com.ducami.template.common.rest;
 
 import java.time.Instant;
 import java.util.Map;

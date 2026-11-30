@@ -1,4 +1,4 @@
-package com.ducami.template.common.web;
+package com.ducami.template.common.rest;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
