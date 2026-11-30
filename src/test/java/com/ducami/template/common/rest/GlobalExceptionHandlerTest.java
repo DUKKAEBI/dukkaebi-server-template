@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -18,7 +19,9 @@ import com.ducami.template.common.exception.NotFoundException;
 import com.ducami.template.common.exception.StatusCode;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
+import jakarta.validation.Validation;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import java.io.IOException;
@@ -32,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.TestComponent;
+import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -39,11 +43,17 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 class GlobalExceptionHandlerTest {
@@ -222,7 +232,63 @@ class GlobalExceptionHandlerTest {
   void request_nonNumericPage_returns400WithoutRejectedValue() throws Exception {
     mvc.perform(get("/example/page").param("page", "invalid-private-value"))
         .andExpect(status().isBadRequest())
-        .andExpect(errorWithoutDetail("INVALID_INPUT", "입력값이 올바르지 않습니다."));
+        .andExpect(errorWithoutDetail("INVALID_INPUT", "파라미터 타입이 잘못되었습니다: page"));
+  }
+
+  @Test
+  void request_missingQueryParameter_namesTheParameter() throws Exception {
+    mvc.perform(get("/example/page"))
+        .andExpect(status().isBadRequest())
+        .andExpect(errorWithoutDetail("INVALID_INPUT", "필수 파라미터가 누락되었습니다: page"));
+  }
+
+  @Test
+  void request_missingMultipartFile_namesThePart() throws Exception {
+    mvc.perform(multipart("/example/upload"))
+        .andExpect(status().isBadRequest())
+        .andExpect(errorWithoutDetail("INVALID_INPUT", "필수 파일 파트가 누락되었습니다: file"));
+  }
+
+  @Test
+  void request_illegalArgument_returns400WithProvidedMessage() throws Exception {
+    var exception = new IllegalArgumentException("시작일은 종료일보다 늦을 수 없습니다.");
+    mvc.perform(get("/example/exception").requestAttr("exception", exception))
+        .andExpect(status().isBadRequest())
+        .andExpect(errorWithoutDetail("INVALID_INPUT", "시작일은 종료일보다 늦을 수 없습니다."));
+  }
+
+  @Test
+  void request_invalidObject_returnsDetailUnderObjectName() throws Exception {
+    var errors = new BeanPropertyBindingResult(new ExampleForm(""), "exampleForm");
+    errors.reject("invalidForm", "입력 조합을 확인해 주세요.");
+    var method = ExampleController.class.getDeclaredMethod("receive", ExampleForm.class);
+    var exception = new MethodArgumentNotValidException(new MethodParameter(method, 0), errors);
+
+    mvc.perform(get("/example/exception").requestAttr("exception", exception))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.error.detail.exampleForm").value("입력 조합을 확인해 주세요."));
+  }
+
+  @Test
+  void request_constraintViolation_returnsDetailUnderPropertyPath() throws Exception {
+    try (var factory = Validation.buildDefaultValidatorFactory()) {
+      var violations = factory.getValidator().validate(new ExampleForm(""));
+      var exception = new ConstraintViolationException(violations);
+
+      mvc.perform(get("/example/exception").requestAttr("exception", exception))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+          .andExpect(jsonPath("$.error.detail.name").value("이름을 입력해 주세요."));
+    }
+  }
+
+  @Test
+  void request_uploadLimitExceeded_returns413() throws Exception {
+    var exception = new MaxUploadSizeExceededException(1024);
+    mvc.perform(get("/example/exception").requestAttr("exception", exception))
+        .andExpect(status().isContentTooLarge())
+        .andExpect(errorWithoutDetail("CONTENT_TOO_LARGE", "요청 본문의 크기가 허용 한도를 초과했습니다."));
   }
 
   @Test
@@ -267,6 +333,14 @@ class GlobalExceptionHandlerTest {
   @TestComponent
   @RestController
   static class ExampleController {
+    @PostMapping("/example/upload")
+    void upload(@RequestPart("file") MultipartFile file) {}
+
+    @GetMapping("/example/exception")
+    void raiseException(@RequestAttribute("exception") Exception exception) throws Exception {
+      throw exception;
+    }
+
     @PostMapping(
         path = "/example",
         consumes = MediaType.APPLICATION_JSON_VALUE,

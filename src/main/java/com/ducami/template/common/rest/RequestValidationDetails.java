@@ -9,6 +9,7 @@ import org.springframework.context.MessageSourceResolvable;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.annotation.MergedAnnotations;
 import org.springframework.validation.Errors;
+import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.MatrixVariable;
@@ -24,9 +25,13 @@ final class RequestValidationDetails {
 
   static Map<String, String> from(Errors errors) {
     Map<String, String> details = new LinkedHashMap<>();
-    for (var error : errors.getFieldErrors()) {
-      String message = error.isBindingFailure() ? "형식이 올바르지 않습니다." : messageOf(error);
-      details.putIfAbsent(error.getField(), message);
+    for (var error : errors.getAllErrors()) {
+      if (error instanceof FieldError field) {
+        String message = field.isBindingFailure() ? "형식이 올바르지 않습니다." : messageOf(field);
+        details.putIfAbsent(field.getField(), message);
+      } else {
+        details.putIfAbsent(error.getObjectName(), messageOf(error));
+      }
     }
     return details;
   }
