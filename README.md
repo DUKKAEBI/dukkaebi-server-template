@@ -1,4 +1,4 @@
-# dukkaebi-spring-template
+# dukkaebi-server-template
 
 두깨비의 Spring MVC 서비스용 초기 프로젝트입니다. Java 21, Gradle Wrapper, PostgreSQL/JPA와 Flyway, 입력 검증, 공통 API 응답, Actuator, Spotless와 ArchUnit을 포함합니다. 컨트롤러는 `ApiResponse`로 성공 응답을 만들고 `GlobalExceptionHandler`가 실패 응답을 구성합니다. 생성·수정 시각을 기록할 JPA 엔티티는 `BaseEntity`를 상속합니다. 로그인과 토큰 발급은 user-service의 후속 작업입니다. 현재 SecurityConfig는 로컬 개발용으로 요청을 허용합니다.
 
