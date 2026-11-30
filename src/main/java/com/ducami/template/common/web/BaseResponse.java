@@ -1,4 +1,4 @@
-package com.ducami.template.adapter.in.web;
+package com.ducami.template.common.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.jspecify.annotations.Nullable;

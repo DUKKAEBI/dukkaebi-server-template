@@ -1,4 +1,4 @@
-package com.ducami.template.domain.exception;
+package com.ducami.template.common.exception;
 
 public enum DomainStatusCode implements StatusCode {
   INVALID_INPUT(CommonStatusCode.INVALID_INPUT),

@@ -1,4 +1,4 @@
-package com.ducami.template.domain.exception;
+package com.ducami.template.common.exception;
 
 /** A business rule / invariant was violated by the input (mapped to HTTP 400). */
 public class InvalidInputException extends DomainException {

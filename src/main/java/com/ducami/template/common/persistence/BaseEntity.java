@@ -1,4 +1,4 @@
-package com.ducami.template.adapter.out.persistence;
+package com.ducami.template.common.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EntityListeners;

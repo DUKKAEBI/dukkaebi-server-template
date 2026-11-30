@@ -3,7 +3,7 @@ package testsupport.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-import com.ducami.template.adapter.out.persistence.BaseEntity;
+import com.ducami.template.common.persistence.BaseEntity;
 import com.ducami.template.config.JpaAuditingConfig;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManager;

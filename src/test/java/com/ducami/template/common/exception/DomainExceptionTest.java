@@ -1,4 +1,4 @@
-package com.ducami.template.domain.exception;
+package com.ducami.template.common.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;

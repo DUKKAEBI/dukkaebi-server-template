@@ -13,28 +13,35 @@
 ```
 com.ducami.<service>
 ├─ <Service>Application
+├─ common/
+│  ├─ exception/               # StatusCode, CommonStatusCode, DomainException 등 공통 예외 계약
+│  ├─ web/                     # ApiResponse, BaseResponse, ErrorResponse, GlobalExceptionHandler
+│  └─ persistence/             # 생성·수정 시각을 기록하는 JPA BaseEntity
 ├─ config/                     # Spring 설정(보안, 메시징 토폴로지 등). 아무도 config를 참조하지 않는다.
 ├─ domain/                     # 순수 Java. Spring/JPA/Jackson 금지
 │  ├─ model/                   # Aggregate, VO (예: User, UserId, Email)
 │  ├─ event/                   # *Event record
-│  └─ exception/               # DomainException 계열
+│  └─ exception/               # 서비스 고유 오류 코드와 예외
 ├─ application/
 │  ├─ port/in/                 # *UseCase(쓰기) / *Query(읽기) + Command/Result record
 │  ├─ port/out/                # 유스케이스가 외부에 요청하는 기능별 *Port
 │  └─ service/                 # *Service (UseCase 구현). @Transactional은 여기에만
 └─ adapter/
-   ├─ in/web/                  # *Controller, 요청/응답 DTO, GlobalExceptionHandler
+   ├─ in/web/                  # *Controller, 기능별 요청/응답 DTO
    ├─ in/messaging/            # *Listener
    ├─ out/persistence/         # *JpaEntity, *JpaRepository, *PersistenceAdapter, mapper
    ├─ out/client/              # HTTP 클라이언트와 해당 포트 구현
    └─ out/messaging/           # *EventPublisher -> Publish*Port 구현
 ```
 
+`common`은 각 서비스가 템플릿에서 복사받는 패키지다. 컨트롤러는 `common.web.ApiResponse`로 응답하고, JPA 엔티티는 필요할 때 `common.persistence.BaseEntity`를 상속한다. 도메인과 유스케이스가 사용하는 공통 타입은 `common.exception`에 둔다. 예를 들어 문제 서비스의 `ProblemStatusCode`는 `domain.exception`에서 `common.exception.StatusCode`를 구현한다.
+
 ## 3. 의존 규칙 (ArchUnit 강제)
 | 규칙 | 설명 |
 |---|---|
-| domain → 아무것도 모름 | `application`, `adapter`, `config`, Spring, jakarta, Hibernate, Jackson 의존 금지 |
-| application → domain + port만 | `adapter`, `config` 금지. Spring web/http/data/amqp/jdbc, JPA 금지 (`@Service`, `@Transactional`만 허용) |
+| common | 서비스 고유의 `domain`, `application`, `adapter`, `config`에 의존하지 않는다. |
+| domain과 common.exception | `application`, `adapter`, `config`, `common.web`, `common.persistence`, Spring, jakarta, Hibernate, Jackson 의존 금지 |
+| application | `adapter`, `config`, `common.web`, `common.persistence` 금지. Spring web/http/data/amqp/jdbc, JPA 금지 (`@Service`, `@Transactional`만 허용) |
 | adapter.in → port.in만 | `adapter.out`, `application.service`, `port.out` 직접 의존 금지 |
 | adapter.out → port.out 구현 | `adapter.in`, `application.service`, `port.in` 의존 금지 |
 | 네이밍 | port.in: `*UseCase`/`*Query`(interface), port.out: `*Port`(interface), service: `*Service`, event: `*Event`, controller: `*Controller`(adapter.in.web), JPA 엔티티: `*JpaEntity`(adapter.out.persistence) |
@@ -81,7 +88,7 @@ JSON 컨트롤러는 `ApiResponse<T>`를 반환한다. 조회는 `ApiResponse.su
 ## 8. 설정 / 비밀
 - 서비스 전용 설정값은 사용하는 어댑터 곁에 `@ConfigurationProperties`를 붙인 `*Properties` record로 묶는다. 예를 들어 사용자 서비스 주소는 HTTP 어댑터의 `UserClientProperties`가 받는다. 메인 클래스의 `@ConfigurationPropertiesScan`이 하위 패키지를 검색한다.
 - 생성 시각이나 마감 시각을 판단하는 서비스는 생성자로 `Clock`을 받고 `clock.instant()`를 사용한다. `ClockConfig`는 UTC 시계를 제공하며 테스트에서는 `Clock.fixed(...)`로 경곗값을 재현한다.
-- 생성·수정 시각을 기록하는 JPA 엔티티는 `adapter.out.persistence.BaseEntity`를 상속한다. Spring Data JPA가 같은 `Clock`으로 처음 저장할 때 두 시각을 채우고 엔티티 변경 시 `updated_at`을 갱신한다. 해당 테이블의 Flyway 마이그레이션에 `created_at`, `updated_at`을 각각 `timestamptz NOT NULL`로 선언한다.
+- 생성·수정 시각을 기록하는 JPA 엔티티는 `common.persistence.BaseEntity`를 상속한다. Spring Data JPA가 같은 `Clock`으로 처음 저장할 때 두 시각을 채우고 엔티티 변경 시 `updated_at`을 갱신한다. 해당 테이블의 Flyway 마이그레이션에 `created_at`, `updated_at`을 각각 `timestamptz NOT NULL`로 선언한다.
 - `application.yml`(공통), `application-local.yml`, `-dev`, `-prod`. 기본 프로필은 `local`.
 - 비밀값(DB 비밀번호, RabbitMQ 계정, JWT 키)은 **환경변수만**, 기본값 없음. 저장소에는 `.env.example`만 커밋, `.env`는 git 제외.
 - Spring은 `.env`를 자동으로 읽지 않는다 → `scripts/run-local.sh`(export 후 bootRun) 또는 IDE/Compose로 주입.

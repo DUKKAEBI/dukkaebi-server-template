@@ -1,4 +1,4 @@
-package com.ducami.template.adapter.in.web;
+package com.ducami.template.common.web;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -7,11 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.ducami.template.domain.exception.CommonStatusCode;
-import com.ducami.template.domain.exception.DomainException;
-import com.ducami.template.domain.exception.InvalidInputException;
-import com.ducami.template.domain.exception.NotFoundException;
-import com.ducami.template.domain.exception.StatusCode;
+import com.ducami.template.common.exception.CommonStatusCode;
+import com.ducami.template.common.exception.DomainException;
+import com.ducami.template.common.exception.InvalidInputException;
+import com.ducami.template.common.exception.NotFoundException;
+import com.ducami.template.common.exception.StatusCode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;

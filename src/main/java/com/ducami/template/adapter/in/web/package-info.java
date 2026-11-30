@@ -1,2 +1,2 @@
-/** REST controllers + request/response DTOs + exception handler. Depends on port.in only. */
+/** Service-specific REST controllers and request/response DTOs. */
 package com.ducami.template.adapter.in.web;

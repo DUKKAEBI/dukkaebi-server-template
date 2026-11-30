@@ -24,28 +24,49 @@ import com.tngtech.archunit.lang.ArchRule;
     importOptions = ImportOption.DoNotIncludeTests.class)
 class HexagonalArchitectureTest {
 
+  private static final String SERVICE_PACKAGE = TemplateApplication.class.getPackageName();
+  private static final String COMMON_EXCEPTION = SERVICE_PACKAGE + ".common.exception..";
+  private static final String COMMON_WEB = SERVICE_PACKAGE + ".common.web..";
+  private static final String COMMON_PERSISTENCE = SERVICE_PACKAGE + ".common.persistence..";
   private static final String TRANSACTIONAL =
       "org.springframework.transaction.annotation.Transactional";
 
-  // ---------- domain: pure Java ----------
+  // ---------- common: independent of service-specific code ----------
   @ArchTest
-  static final ArchRule domain_depends_on_no_outer_layer_or_framework =
+  static final ArchRule common_does_not_depend_on_service_layers =
       noClasses()
           .that()
-          .resideInAPackage("..domain..")
+          .resideInAPackage(SERVICE_PACKAGE + ".common..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              SERVICE_PACKAGE + ".domain..",
+              SERVICE_PACKAGE + ".application..",
+              SERVICE_PACKAGE + ".adapter..",
+              SERVICE_PACKAGE + ".config..")
+          .allowEmptyShould(true);
+
+  // ---------- domain and shared exceptions: pure Java ----------
+  @ArchTest
+  static final ArchRule domain_and_common_exceptions_depend_on_no_outer_layer_or_framework =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..domain..", COMMON_EXCEPTION)
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(
               "..application..",
               "..adapter..",
               "..config..",
+              COMMON_WEB,
+              COMMON_PERSISTENCE,
               "org.springframework..",
               "jakarta..",
               "org.hibernate..",
               "com.fasterxml..",
               "tools.jackson..")
           .allowEmptyShould(true)
-          .because("domain must be framework-free (no Spring, no JPA, no Jackson)");
+          .because("domain and common exceptions must be framework-free (no Spring, JPA, Jackson)");
 
   // ---------- application: only domain + ports ----------
   @ArchTest
@@ -55,7 +76,7 @@ class HexagonalArchitectureTest {
           .resideInAPackage("..application..")
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage("..adapter..", "..config..")
+          .resideInAnyPackage("..adapter..", "..config..", COMMON_WEB, COMMON_PERSISTENCE)
           .allowEmptyShould(true);
 
   @ArchTest
@@ -131,11 +152,14 @@ class HexagonalArchitectureTest {
   static final ArchRule inbound_adapters_use_ports_not_services_or_outbound_adapters =
       noClasses()
           .that()
-          .resideInAPackage("..adapter.in..")
+          .resideInAnyPackage("..adapter.in..", COMMON_WEB)
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(
-              "..adapter.out..", "..application.service..", "..application.port.out..")
+              "..adapter.out..",
+              COMMON_PERSISTENCE,
+              "..application.service..",
+              "..application.port.out..")
           .allowEmptyShould(true)
           .because("controllers/listeners depend on inbound ports (UseCase/Query) only");
 
@@ -143,11 +167,11 @@ class HexagonalArchitectureTest {
   static final ArchRule outbound_adapters_do_not_depend_on_inbound_side =
       noClasses()
           .that()
-          .resideInAPackage("..adapter.out..")
+          .resideInAnyPackage("..adapter.out..", COMMON_PERSISTENCE)
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(
-              "..adapter.in..", "..application.service..", "..application.port.in..")
+              "..adapter.in..", COMMON_WEB, "..application.service..", "..application.port.in..")
           .allowEmptyShould(true);
 
   @ArchTest

@@ -1,7 +1,7 @@
-package com.ducami.template.adapter.in.web;
+package com.ducami.template.common.web;
 
-import com.ducami.template.domain.exception.CommonStatusCode;
-import com.ducami.template.domain.exception.StatusCode;
+import com.ducami.template.common.exception.CommonStatusCode;
+import com.ducami.template.common.exception.StatusCode;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.Map;

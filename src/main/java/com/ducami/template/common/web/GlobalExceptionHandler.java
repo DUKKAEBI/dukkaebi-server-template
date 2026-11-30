@@ -1,7 +1,7 @@
-package com.ducami.template.adapter.in.web;
+package com.ducami.template.common.web;
 
-import com.ducami.template.domain.exception.CommonStatusCode;
-import com.ducami.template.domain.exception.DomainException;
+import com.ducami.template.common.exception.CommonStatusCode;
+import com.ducami.template.common.exception.DomainException;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;

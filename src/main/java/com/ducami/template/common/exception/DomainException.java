@@ -1,4 +1,4 @@
-package com.ducami.template.domain.exception;
+package com.ducami.template.common.exception;
 
 /** Base of all business exceptions. {@code code} is the stable, machine-readable error code. */
 public class DomainException extends RuntimeException {

@@ -1,4 +1,4 @@
-package com.ducami.template.domain.exception;
+package com.ducami.template.common.exception;
 
 import java.util.Optional;
 import lombok.Getter;
