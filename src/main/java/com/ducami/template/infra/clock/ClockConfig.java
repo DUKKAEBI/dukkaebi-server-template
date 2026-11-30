@@ -1,4 +1,4 @@
-package com.ducami.template.config;
+package com.ducami.template.infra.clock;
 
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;

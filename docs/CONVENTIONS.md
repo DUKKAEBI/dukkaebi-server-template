@@ -17,7 +17,7 @@ com.ducami.<service>
 │  ├─ exception/               # StatusCode, CommonStatusCode, DomainException 등 공통 예외 계약
 │  ├─ rest/                    # ApiResponse, BaseResponse, ErrorResponse, GlobalExceptionHandler
 │  └─ persistence/             # 생성·수정 시각을 기록하는 JPA BaseEntity
-├─ config/                     # Spring 설정(보안, 메시징 토폴로지 등). 아무도 config를 참조하지 않는다.
+├─ infra/                      # clock, jpa, security/config 등 Spring 설정
 ├─ domain/                     # 순수 Java. Spring/JPA/Jackson 금지
 │  ├─ model/                   # Aggregate, VO (예: User, UserId, Email)
 │  ├─ event/                   # *Event record
@@ -27,7 +27,7 @@ com.ducami.<service>
 │  ├─ port/out/                # 유스케이스가 외부에 요청하는 기능별 *Port
 │  └─ service/                 # *Service (UseCase 구현). @Transactional은 여기에만
 └─ adapter/
-   ├─ in/web/                  # *Controller, 기능별 요청/응답 DTO
+   ├─ in/rest/                 # *Controller, 기능별 요청/응답 DTO
    ├─ in/messaging/            # *Listener
    ├─ out/persistence/         # *JpaEntity, *JpaRepository, *PersistenceAdapter, mapper
    ├─ out/client/              # HTTP 클라이언트와 해당 포트 구현
@@ -39,12 +39,13 @@ com.ducami.<service>
 ## 3. 의존 규칙 (ArchUnit 강제)
 | 규칙 | 설명 |
 |---|---|
-| common | 서비스 고유의 `domain`, `application`, `adapter`, `config`에 의존하지 않는다. |
-| domain과 common.exception | `application`, `adapter`, `config`, `common.rest`, `common.persistence`, Spring, jakarta, Hibernate, Jackson 의존 금지 |
-| application | `adapter`, `config`, `common.rest`, `common.persistence` 금지. Spring web/http/data/amqp/jdbc, JPA 금지 (`@Service`, `@Transactional`만 허용) |
+| common | 서비스 고유의 `domain`, `application`, `adapter`에 의존하지 않는다. |
+| 서비스 설정 | 서비스의 `infra`와 기존 루트 `config`는 설정 패키지다. 두 패키지 밖의 서비스 코드에서 설정 클래스를 직접 참조하지 않는다. |
+| domain과 common.exception | `application`, `adapter`, `common.rest`, `common.persistence`, Spring, jakarta, Hibernate, Jackson 의존 금지 |
+| application | `adapter`, `common.rest`, `common.persistence` 금지. Spring web/http/data/amqp/jdbc, JPA 금지 (`@Service`, `@Transactional`만 허용) |
 | adapter.in → port.in만 | `adapter.out`, `application.service`, `port.out` 직접 의존 금지 |
 | adapter.out → port.out 구현 | `adapter.in`, `application.service`, `port.in` 의존 금지 |
-| 네이밍 | port.in: `*UseCase`/`*Query`(interface), port.out: `*Port`(interface), service: `*Service`, event: `*Event`, controller: `*Controller`(adapter.in.web), JPA 엔티티: `*JpaEntity`(adapter.out.persistence) |
+| 네이밍 | port.in: `*UseCase`/`*Query`(interface), port.out: `*Port`(interface), service: `*Service`, event: `*Event`, controller: `*Controller`(adapter.in.rest), JPA 엔티티: `*JpaEntity`(adapter.out.persistence) |
 | `@Transactional` | `application.service`에서만 |
 
 ## 4. 변환 / DTO

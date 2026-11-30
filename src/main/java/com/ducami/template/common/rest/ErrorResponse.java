@@ -31,10 +31,6 @@ public record ErrorResponse(
     this(code.getCode(), code.getMessage(), detail, timestamp);
   }
 
-  public static ErrorResponse internalServerError() {
-    return internalServerError(Instant.now());
-  }
-
   public static ErrorResponse internalServerError(Instant timestamp) {
     return new ErrorResponse(CommonStatusCode.INTERNAL_ERROR, null, timestamp);
   }

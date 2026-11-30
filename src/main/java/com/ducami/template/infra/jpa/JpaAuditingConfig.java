@@ -1,4 +1,4 @@
-package com.ducami.template.config;
+package com.ducami.template.infra.jpa;
 
 import java.time.Clock;
 import java.util.Optional;

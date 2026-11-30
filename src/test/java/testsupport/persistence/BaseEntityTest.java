@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import com.ducami.template.common.persistence.BaseEntity;
-import com.ducami.template.config.JpaAuditingConfig;
+import com.ducami.template.infra.jpa.JpaAuditingConfig;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Id;

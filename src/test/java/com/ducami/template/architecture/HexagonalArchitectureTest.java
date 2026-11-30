@@ -28,6 +28,8 @@ class HexagonalArchitectureTest {
   private static final String COMMON_EXCEPTION = SERVICE_PACKAGE + ".common.exception..";
   private static final String COMMON_REST = SERVICE_PACKAGE + ".common.rest..";
   private static final String COMMON_PERSISTENCE = SERVICE_PACKAGE + ".common.persistence..";
+  private static final String INFRA = SERVICE_PACKAGE + ".infra..";
+  private static final String CONFIG = SERVICE_PACKAGE + ".config..";
   private static final String TRANSACTIONAL =
       "org.springframework.transaction.annotation.Transactional";
 
@@ -43,7 +45,8 @@ class HexagonalArchitectureTest {
               SERVICE_PACKAGE + ".domain..",
               SERVICE_PACKAGE + ".application..",
               SERVICE_PACKAGE + ".adapter..",
-              SERVICE_PACKAGE + ".config..")
+              INFRA,
+              CONFIG)
           .allowEmptyShould(true);
 
   // ---------- domain and shared exceptions: pure Java ----------
@@ -57,7 +60,8 @@ class HexagonalArchitectureTest {
           .resideInAnyPackage(
               "..application..",
               "..adapter..",
-              "..config..",
+              INFRA,
+              CONFIG,
               COMMON_REST,
               COMMON_PERSISTENCE,
               "org.springframework..",
@@ -70,13 +74,13 @@ class HexagonalArchitectureTest {
 
   // ---------- application: only domain + ports ----------
   @ArchTest
-  static final ArchRule application_does_not_depend_on_adapters_or_config =
+  static final ArchRule application_does_not_depend_on_adapters_or_infrastructure =
       noClasses()
           .that()
           .resideInAPackage("..application..")
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage("..adapter..", "..config..", COMMON_REST, COMMON_PERSISTENCE)
+          .resideInAnyPackage("..adapter..", INFRA, CONFIG, COMMON_REST, COMMON_PERSISTENCE)
           .allowEmptyShould(true);
 
   @ArchTest
@@ -175,14 +179,14 @@ class HexagonalArchitectureTest {
           .allowEmptyShould(true);
 
   @ArchTest
-  static final ArchRule controllers_live_in_adapter_in_web =
+  static final ArchRule controllers_live_in_adapter_in_rest =
       classes()
           .that()
           .areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
           .or()
           .areAnnotatedWith("org.springframework.stereotype.Controller")
           .should()
-          .resideInAPackage("..adapter.in.web..")
+          .resideInAPackage(SERVICE_PACKAGE + ".adapter.in.rest..")
           .andShould()
           .haveSimpleNameEndingWith("Controller")
           .allowEmptyShould(true);
@@ -199,17 +203,17 @@ class HexagonalArchitectureTest {
           .allowEmptyShould(true)
           .because("domain models are separate from JPA entities");
 
-  // ---------- config ----------
+  // ---------- infrastructure wiring ----------
   @ArchTest
-  static final ArchRule nothing_depends_on_config =
+  static final ArchRule service_layers_do_not_depend_on_infrastructure =
       noClasses()
           .that()
-          .resideOutsideOfPackage("..config..")
+          .resideOutsideOfPackages(INFRA, CONFIG)
           .should()
           .dependOnClassesThat()
-          .resideInAPackage("..config..")
+          .resideInAnyPackage(INFRA, CONFIG)
           .allowEmptyShould(true)
-          .because("config wires the app together; business and adapter code must not use it");
+          .because("service infrastructure wires together the business and adapter layers");
 
   // ---------- transactions ----------
   @ArchTest
