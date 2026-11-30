@@ -17,9 +17,11 @@ import com.ducami.template.common.exception.InvalidInputException;
 import com.ducami.template.common.exception.NotFoundException;
 import com.ducami.template.common.exception.StatusCode;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -217,6 +219,27 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
+  void request_nonNumericPage_returns400WithoutRejectedValue() throws Exception {
+    mvc.perform(get("/example/page").param("page", "invalid-private-value"))
+        .andExpect(status().isBadRequest())
+        .andExpect(errorWithoutDetail("INVALID_INPUT", "입력값이 올바르지 않습니다."));
+  }
+
+  @Test
+  void response_invalidReturnValue_returns500WithoutValidationDetail() throws Exception {
+    mvc.perform(get("/example/invalid-result"))
+        .andExpect(status().isInternalServerError())
+        .andExpect(errorWithoutDetail("INTERNAL_ERROR", "서버 오류가 발생했습니다."));
+  }
+
+  @Test
+  void response_exceptionAfterFlush_preservesSentBodyAndStatus() throws Exception {
+    mvc.perform(get("/example/committed"))
+        .andExpect(status().isOk())
+        .andExpect(content().string("already sent"));
+  }
+
+  @Test
   void unexpected_failure_returnsOnlyPublicErrorFields() throws Exception {
     mvc.perform(get("/example/failure"))
         .andExpect(status().isInternalServerError())
@@ -266,6 +289,19 @@ class GlobalExceptionHandlerTest {
     ApiResponse<Integer> page(
         @RequestParam("page") @Min(value = 1, message = "페이지는 1 이상이어야 합니다.") int pageNumber) {
       return ApiResponse.success(pageNumber);
+    }
+
+    @GetMapping("/example/invalid-result")
+    @NotBlank(message = "internal return value constraint")
+    String invalidResult() {
+      return "";
+    }
+
+    @GetMapping("/example/committed")
+    void committed(HttpServletResponse response) throws IOException {
+      response.getWriter().write("already sent");
+      response.flushBuffer();
+      throw new ResponseStatusException(HttpStatusCode.valueOf(429));
     }
 
     @GetMapping("/example/failure")
