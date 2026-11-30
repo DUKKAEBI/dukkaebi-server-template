@@ -28,21 +28,21 @@ public class GlobalExceptionHandler {
   private final Clock clock;
 
   @ExceptionHandler(DomainException.class)
-  public ApiResponse<Void> domain(DomainException ex) {
+  public ApiResponse<Void> handleDomainException(DomainException ex) {
     return ApiResponse.error(ex.getStatusCode(), ex.getMessage(), clock.instant());
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
-  public @Nullable ResponseEntity<BaseResponse<Void>> invalidBody(
+  public @Nullable ResponseEntity<BaseResponse<Void>> handleMethodArgumentNotValidException(
       MethodArgumentNotValidException ex, HttpServletResponse response) {
-    return mvcError(ex, RequestValidationDetails.from(ex), response);
+    return handleMvcError(ex, RequestValidationDetails.from(ex), response);
   }
 
   @ExceptionHandler(HandlerMethodValidationException.class)
-  public @Nullable ResponseEntity<BaseResponse<Void>> invalidMethod(
+  public @Nullable ResponseEntity<BaseResponse<Void>> handleHandlerMethodValidationException(
       HandlerMethodValidationException ex, HttpServletResponse response) {
     var detail = ex.isForReturnValue() ? null : RequestValidationDetails.from(ex);
-    return mvcError(ex, detail, response);
+    return handleMvcError(ex, detail, response);
   }
 
   @ExceptionHandler(Exception.class)
@@ -52,7 +52,7 @@ public class GlobalExceptionHandler {
       return null;
     }
     if (ex instanceof org.springframework.web.ErrorResponse mvc) {
-      return mvcError(mvc, null, response);
+      return handleMvcError(mvc, null, response);
     }
     if (ex instanceof HttpMessageNotReadableException
         || (ex instanceof TypeMismatchException && !(ex instanceof ConversionNotSupportedException))) {
@@ -65,7 +65,7 @@ public class GlobalExceptionHandler {
         ErrorResponse.internalServerError(clock.instant()));
   }
 
-  private @Nullable ResponseEntity<BaseResponse<Void>> mvcError(
+  private @Nullable ResponseEntity<BaseResponse<Void>> handleMvcError(
       org.springframework.web.ErrorResponse mvc,
       @Nullable Map<String, String> detail,
       HttpServletResponse response) {
