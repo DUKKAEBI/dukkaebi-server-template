@@ -1,5 +1,9 @@
 package com.ducami.template.common.rest;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -12,6 +16,7 @@ import com.ducami.template.common.exception.DomainException;
 import com.ducami.template.common.exception.InvalidInputException;
 import com.ducami.template.common.exception.NotFoundException;
 import com.ducami.template.common.exception.StatusCode;
+import com.jayway.jsonpath.JsonPath;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -118,10 +123,35 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  void domainError_serviceConflictCode_returnsDeclared409() throws Exception {
+  void domainError_customMessage_keepsServiceCodeAndInjectedTime() throws Exception {
     mvc.perform(get("/example/conflict"))
         .andExpect(status().isConflict())
-        .andExpect(errorWithoutDetail("ALREADY_EXISTS", "이미 등록된 항목입니다."));
+        .andExpect(errorWithoutDetail("ALREADY_EXISTS", "같은 이름의 항목이 이미 있습니다."));
+  }
+
+  @Test
+  void response_serviceStatusCode_buildsErrorWithDeclaredStatus() throws Exception {
+    var result =
+        mvc.perform(get("/example/direct-conflict"))
+            .andExpect(status().isConflict())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("ALREADY_EXISTS"))
+            .andExpect(jsonPath("$.error.message").value("이미 등록된 항목입니다."))
+            .andExpect(jsonPath("$.error.detail").doesNotHaveJsonPath())
+            .andReturn();
+    String timestamp = JsonPath.read(result.getResponse().getContentAsString(), "$.error.timestamp");
+    assertDoesNotThrow(() -> Instant.parse(timestamp));
+  }
+
+  @Test
+  void errorBody_serviceStatusCode_usesDefaultMessageAndTimestamp() {
+    var error = new ErrorResponse(ExampleStatusCode.ALREADY_EXISTS);
+
+    assertEquals("ALREADY_EXISTS", error.code());
+    assertEquals("이미 등록된 항목입니다.", error.message());
+    assertNull(error.detail());
+    assertNotNull(error.timestamp());
   }
 
   @Test
@@ -245,7 +275,12 @@ class GlobalExceptionHandlerTest {
 
     @GetMapping("/example/conflict")
     void conflict() {
-      throw DomainException.of(ExampleStatusCode.ALREADY_EXISTS);
+      throw DomainException.of(ExampleStatusCode.ALREADY_EXISTS, "같은 이름의 항목이 이미 있습니다.");
+    }
+
+    @GetMapping("/example/direct-conflict")
+    ApiResponse<Void> directConflict() {
+      return ApiResponse.error(ExampleStatusCode.ALREADY_EXISTS);
     }
 
     @GetMapping("/example/forbidden")

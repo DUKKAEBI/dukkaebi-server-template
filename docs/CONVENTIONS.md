@@ -57,6 +57,8 @@ com.ducami.<service>
 
 JSON 컨트롤러는 `ApiResponse<T>`를 반환한다. 조회는 `ApiResponse.success(data)`로 200, 생성은 `ApiResponse.created(data)`로 201을 내려준다. `BaseResponse<T>`가 응답 본문의 모양을 정한다. 예를 들어 문제 조회 결과는 `{"success":true,"data":{"id":42}}`다. 전달할 데이터가 없는 `ApiResponse.success()`는 `{"success":true}`를, `ApiResponse.of(204)`는 본문 없는 204를 반환한다.
 
+REST 어댑터에서 오류를 직접 반환할 때는 `ApiResponse.error(CommonStatusCode.FORBIDDEN)`을 사용한다. 이 호출은 enum에서 HTTP 상태 403, 오류 코드와 기본 메시지를 함께 가져온다. 오류 본문만 필요한 경우에는 `new ErrorResponse(statusCode)`로 만든다. 서비스 고유의 `StatusCode` enum도 같은 방법으로 사용할 수 있다.
+
 `CommonStatusCode`는 모든 서비스에서 쓸 HTTP 오류의 코드와 기본 메시지를 정의한다. 예를 들어 `throw DomainException.of(CommonStatusCode.FORBIDDEN)`은 HTTP 403과 오류 코드 `FORBIDDEN`을 반환한다. MVC 예외 처리기도 이 enum을 사용한다. 경로를 찾을 수 없으면 `CommonStatusCode.NOT_FOUND`, 조회한 도메인 항목이 없으면 `DomainStatusCode.NOT_FOUND`를 써서 상황에 맞는 안내를 보낸다.
 
 문제 중복 등록처럼 서비스에 고유한 오류는 해당 서비스의 enum에 `StatusCode`를 구현한다. `getCode()`는 클라이언트가 분기할 코드, `getStatus()`는 HTTP 상태 정수, `getMessage()`는 사용자에게 보여줄 문장이다. `DomainException.of(statusCode, message)`로 별도 메시지를 주면 그 문장이 응답에 포함된다.

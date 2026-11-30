@@ -1,5 +1,6 @@
 package com.ducami.template.common.rest;
 
+import com.ducami.template.common.exception.StatusCode;
 import java.time.Instant;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
@@ -47,6 +48,14 @@ public class ApiResponse<T> extends ResponseEntity<BaseResponse<T>> {
 
   public static <T> ApiResponse<T> of(int status, T data) {
     return new ApiResponse<>(status, data);
+  }
+
+  public static <T> ApiResponse<T> error(StatusCode code) {
+    return error(code.getStatus(), new ErrorResponse(code));
+  }
+
+  static <T> ApiResponse<T> error(StatusCode code, String message, Instant timestamp) {
+    return error(code.getStatus(), new ErrorResponse(code.getCode(), message, null, timestamp));
   }
 
   public static <T> ApiResponse<T> error(int status, ErrorResponse error) {

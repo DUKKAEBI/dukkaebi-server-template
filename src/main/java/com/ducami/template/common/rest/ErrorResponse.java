@@ -23,6 +23,10 @@ public record ErrorResponse(
     this(code, message, null, Instant.now());
   }
 
+  public ErrorResponse(StatusCode code) {
+    this(code, null, Instant.now());
+  }
+
   public ErrorResponse(StatusCode code, @Nullable Map<String, String> detail, Instant timestamp) {
     this(code.getCode(), code.getMessage(), detail, timestamp);
   }

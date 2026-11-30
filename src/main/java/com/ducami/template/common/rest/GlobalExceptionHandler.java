@@ -45,9 +45,7 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(DomainException.class)
   ApiResponse<Void> domain(DomainException ex) {
-    var status = ex.getStatusCode();
-    var error = new ErrorResponse(status.getCode(), ex.getMessage(), null, clock.instant());
-    return ApiResponse.error(status.getStatus(), error);
+    return ApiResponse.error(ex.getStatusCode(), ex.getMessage(), clock.instant());
   }
 
   @Override
