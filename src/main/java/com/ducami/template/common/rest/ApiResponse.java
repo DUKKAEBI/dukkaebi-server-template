@@ -54,6 +54,14 @@ public class ApiResponse<T> extends ResponseEntity<BaseResponse<T>> {
     return error(code.getStatus(), new ErrorResponse(code));
   }
 
+  static <T> ApiResponse<T> error(StatusCode code, Instant timestamp) {
+    return error(code, code.getMessage(), timestamp);
+  }
+
+  static <T> ApiResponse<T> error(StatusCode code, Map<String, String> detail, Instant timestamp) {
+    return error(code.getStatus(), new ErrorResponse(code, detail, timestamp));
+  }
+
   static <T> ApiResponse<T> error(StatusCode code, String message, Instant timestamp) {
     return error(code.getStatus(), new ErrorResponse(code.getCode(), message, null, timestamp));
   }

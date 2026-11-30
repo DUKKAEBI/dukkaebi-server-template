@@ -14,8 +14,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ducami.template.common.exception.CommonStatusCode;
 import com.ducami.template.common.exception.DomainException;
-import com.ducami.template.common.exception.InvalidInputException;
-import com.ducami.template.common.exception.NotFoundException;
 import com.ducami.template.common.exception.StatusCode;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.HttpServletResponse;
@@ -29,6 +27,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -36,6 +35,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -43,6 +45,7 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,6 +56,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -187,14 +191,14 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  void domainError_notFoundException_returnsOriginalCodeAnd404() throws Exception {
+  void domainError_missingItem_returnsOriginalCodeAnd404() throws Exception {
     mvc.perform(get("/example/missing"))
         .andExpect(status().isNotFound())
         .andExpect(errorWithoutDetail("ITEM_NOT_FOUND", "항목을 찾을 수 없습니다."));
   }
 
   @Test
-  void domainError_invalidInputException_returnsOriginalCodeAnd400() throws Exception {
+  void domainError_invalidName_returnsOriginalCodeAnd400() throws Exception {
     mvc.perform(get("/example/invalid"))
         .andExpect(status().isBadRequest())
         .andExpect(errorWithoutDetail("INVALID_NAME", "이름을 입력해 주세요."));
@@ -225,36 +229,36 @@ class GlobalExceptionHandlerTest {
     mvc.perform(get("/example/page").param("page", "0"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.error.detail.page").value("페이지는 1 이상이어야 합니다."));
+        .andExpect(jsonPath("$.error.detail.pageNumber").value("페이지는 1 이상이어야 합니다."));
   }
 
   @Test
   void request_nonNumericPage_returns400WithoutRejectedValue() throws Exception {
     mvc.perform(get("/example/page").param("page", "invalid-private-value"))
         .andExpect(status().isBadRequest())
-        .andExpect(errorWithoutDetail("INVALID_INPUT", "파라미터 타입이 잘못되었습니다: page"));
+        .andExpect(errorWithoutDetail("INVALID_INPUT", "입력값이 올바르지 않습니다."));
   }
 
   @Test
-  void request_missingQueryParameter_namesTheParameter() throws Exception {
+  void request_missingQueryParameter_returnsInvalidInput() throws Exception {
     mvc.perform(get("/example/page"))
         .andExpect(status().isBadRequest())
-        .andExpect(errorWithoutDetail("INVALID_INPUT", "필수 파라미터가 누락되었습니다: page"));
+        .andExpect(errorWithoutDetail("INVALID_INPUT", "입력값이 올바르지 않습니다."));
   }
 
   @Test
-  void request_missingMultipartFile_namesThePart() throws Exception {
+  void request_missingMultipartFile_returnsInvalidInput() throws Exception {
     mvc.perform(multipart("/example/upload"))
         .andExpect(status().isBadRequest())
-        .andExpect(errorWithoutDetail("INVALID_INPUT", "필수 파일 파트가 누락되었습니다: file"));
+        .andExpect(errorWithoutDetail("INVALID_INPUT", "입력값이 올바르지 않습니다."));
   }
 
   @Test
-  void request_illegalArgument_returns400WithProvidedMessage() throws Exception {
-    var exception = new IllegalArgumentException("시작일은 종료일보다 늦을 수 없습니다.");
+  void unexpected_illegalArgument_returns500WithoutExceptionMessage() throws Exception {
+    var exception = new IllegalArgumentException("internal implementation error");
     mvc.perform(get("/example/exception").requestAttr("exception", exception))
-        .andExpect(status().isBadRequest())
-        .andExpect(errorWithoutDetail("INVALID_INPUT", "시작일은 종료일보다 늦을 수 없습니다."));
+        .andExpect(status().isInternalServerError())
+        .andExpect(errorWithoutDetail("INTERNAL_ERROR", "서버 오류가 발생했습니다."));
   }
 
   @Test
@@ -271,15 +275,14 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  void request_constraintViolation_returnsDetailUnderPropertyPath() throws Exception {
+  void request_constraintViolation_returnsValidationMessage() throws Exception {
     try (var factory = Validation.buildDefaultValidatorFactory()) {
       var violations = factory.getValidator().validate(new ExampleForm(""));
       var exception = new ConstraintViolationException(violations);
 
       mvc.perform(get("/example/exception").requestAttr("exception", exception))
           .andExpect(status().isBadRequest())
-          .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
-          .andExpect(jsonPath("$.error.detail.name").value("이름을 입력해 주세요."));
+          .andExpect(errorWithoutDetail("INVALID_INPUT", "name: 이름을 입력해 주세요."));
     }
   }
 
@@ -289,6 +292,39 @@ class GlobalExceptionHandlerTest {
     mvc.perform(get("/example/exception").requestAttr("exception", exception))
         .andExpect(status().isContentTooLarge())
         .andExpect(errorWithoutDetail("CONTENT_TOO_LARGE", "요청 본문의 크기가 허용 한도를 초과했습니다."));
+  }
+
+  @Test
+  void request_malformedMultipart_returns400() throws Exception {
+    var exception = new MultipartException("invalid boundary");
+    mvc.perform(get("/example/exception").requestAttr("exception", exception))
+        .andExpect(status().isBadRequest())
+        .andExpect(header().doesNotExist(HttpHeaders.RETRY_AFTER))
+        .andExpect(errorWithoutDetail("INVALID_INPUT", "입력값이 올바르지 않습니다."));
+  }
+
+  @Test
+  void persistence_concurrentUpdate_returns409() throws Exception {
+    var exception = new OptimisticLockingFailureException("stale version");
+    mvc.perform(get("/example/exception").requestAttr("exception", exception))
+        .andExpect(status().isConflict())
+        .andExpect(errorWithoutDetail("CONFLICT", "요청이 리소스의 현재 상태와 충돌합니다."));
+  }
+
+  @Test
+  void temporaryFailures_return503WithRetryAfterOneSecond() throws Exception {
+    var failures =
+        List.of(
+            new MultipartException("upload failed", new IllegalStateException(new IOException("disk"))),
+            new PessimisticLockingFailureException("lock unavailable"),
+            new DataAccessResourceFailureException("database unavailable"),
+            new CannotCreateTransactionException("no connection"));
+    for (var exception : failures) {
+      mvc.perform(get("/example/exception").requestAttr("exception", exception))
+          .andExpect(status().isServiceUnavailable())
+          .andExpect(header().string(HttpHeaders.RETRY_AFTER, "1"))
+          .andExpect(errorWithoutDetail("SERVICE_UNAVAILABLE", "일시적으로 서비스를 이용할 수 없습니다."));
+    }
   }
 
   @Test
@@ -405,17 +441,27 @@ class GlobalExceptionHandlerTest {
 
     @GetMapping("/example/missing")
     void missing() {
-      throw new NotFoundException("ITEM_NOT_FOUND", "항목을 찾을 수 없습니다.");
+      throw DomainException.of(ExampleStatusCode.ITEM_NOT_FOUND);
     }
 
     @GetMapping("/example/invalid")
     void invalid() {
-      throw new InvalidInputException("INVALID_NAME", "이름을 입력해 주세요.");
+      throw DomainException.of(ExampleStatusCode.INVALID_NAME);
     }
   }
 
   private enum ExampleStatusCode implements StatusCode {
-    ALREADY_EXISTS;
+    ALREADY_EXISTS(409, "이미 등록된 항목입니다."),
+    ITEM_NOT_FOUND(404, "항목을 찾을 수 없습니다."),
+    INVALID_NAME(400, "이름을 입력해 주세요.");
+
+    private final int status;
+    private final String message;
+
+    ExampleStatusCode(int status, String message) {
+      this.status = status;
+      this.message = message;
+    }
 
     @Override
     public String getCode() {
@@ -424,12 +470,12 @@ class GlobalExceptionHandlerTest {
 
     @Override
     public int getStatus() {
-      return 409;
+      return status;
     }
 
     @Override
     public String getMessage() {
-      return "이미 등록된 항목입니다.";
+      return message;
     }
   }
 }

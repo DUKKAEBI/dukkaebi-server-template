@@ -12,8 +12,8 @@ class DomainExceptionTest {
     DomainException error = DomainException.of(DomainStatusCode.NOT_FOUND);
 
     assertSame(DomainStatusCode.NOT_FOUND, error.getStatusCode());
-    assertEquals("NOT_FOUND", error.code());
-    assertEquals(404, error.status());
+    assertEquals("NOT_FOUND", error.getStatusCode().getCode());
+    assertEquals(404, error.getStatusCode().getStatus());
     assertEquals(DomainStatusCode.NOT_FOUND.getMessage(), error.getMessage());
   }
 
@@ -40,18 +40,6 @@ class DomainExceptionTest {
     DomainException error = DomainException.of(DomainStatusCode.NOT_FOUND, "항목이 없습니다.", cause);
 
     assertEquals("항목이 없습니다.", error.getMessage());
-    assertSame(cause, error.getCause());
-  }
-
-  @Test
-  void exception_stringConstructor_preservesCodeAndSupportsInitCause() {
-    var cause = new IllegalStateException("cause");
-    DomainException error = new InvalidInputException("INVALID_NAME", "이름을 입력해 주세요.");
-    error.initCause(cause);
-
-    assertEquals("INVALID_NAME", error.getStatusCode().getCode());
-    assertEquals("이름을 입력해 주세요.", error.getStatusCode().getMessage());
-    assertEquals(400, error.getStatusCode().getStatus());
     assertSame(cause, error.getCause());
   }
 }
