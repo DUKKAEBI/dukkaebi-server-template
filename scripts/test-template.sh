@@ -3,6 +3,11 @@
 set -euo pipefail
 
 template_dir="$(cd "$(dirname "$0")/.." && pwd -P)"
+
+# Generated builds run in a staging directory, so resolve the sibling library here.
+if [[ -z "${DUKKAEBI_COMMON_DIR:-}" && -f "$template_dir/../dukkaebi-common/settings.gradle.kts" ]]; then
+  export DUKKAEBI_COMMON_DIR="$(cd "$template_dir/../dukkaebi-common" && pwd -P)"
+fi
 generate="$template_dir/scripts/new-service.sh"
 revision="$(git -C "$template_dir" rev-parse HEAD)"
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/dukkaebi-template-test.XXXXXXXX")"

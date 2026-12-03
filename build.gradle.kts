@@ -16,10 +16,27 @@ java {
 
 repositories {
     mavenCentral()
+    val githubActor = providers.environmentVariable("GITHUB_ACTOR")
+    val githubToken = providers.environmentVariable("GITHUB_TOKEN")
+    if (githubActor.isPresent && githubToken.isPresent) {
+        maven {
+            url = uri("https://maven.pkg.github.com/dukkaebi/dukkaebi-common")
+            credentials {
+                username = githubActor.get()
+                password = githubToken.get()
+            }
+            content {
+                includeModule("com.ducami", "common-core")
+                includeModule("com.ducami", "common-web")
+                includeModule("com.ducami", "common-security")
+            }
+        }
+    }
 }
 
-val springCloudVersion: String by project
-val archunitVersion: String by project
+val commonVersion = providers.gradleProperty("commonVersion").get()
+val springCloudVersion = providers.gradleProperty("springCloudVersion").get()
+val archunitVersion = providers.gradleProperty("archunitVersion").get()
 
 dependencyManagement {
     imports {
@@ -28,11 +45,13 @@ dependencyManagement {
 }
 
 dependencies {
+    implementation("com.ducami:common-core:$commonVersion")
+    implementation("com.ducami:common-web:$commonVersion")
+    implementation("com.ducami:common-security:$commonVersion")
+
     // --- common to every business service ---
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation("org.springframework.boot:spring-boot-starter-security")
-    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
@@ -70,7 +89,7 @@ tasks.bootJar {
 spotless {
     java {
         target("src/**/*.java")
-        googleJavaFormat()
+        googleJavaFormat().aosp()
         removeUnusedImports()
         endWithNewline()
     }

@@ -1,0 +1,9 @@
+dukkaebi:
+  security:
+    public-endpoints:
+      - method: GET
+        path: "/actuator/health"
+      - method: GET
+        path: "/actuator/health/**"
+      - method: GET
+        path: "/actuator/info"

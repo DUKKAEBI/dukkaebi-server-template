@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 @ConfigurationPropertiesScan
 public class TemplateApplication {
 
-  public static void main(String[] args) {
-    SpringApplication.run(TemplateApplication.class, args);
-  }
+    public static void main(String[] args) {
+        SpringApplication.run(TemplateApplication.class, args);
+    }
 }

@@ -25,53 +25,56 @@ import org.springframework.transaction.annotation.Transactional;
 
 @SpringJUnitConfig(BaseEntityTest.FixtureConfig.class)
 @TestPropertySource(
-    properties = {
-      "spring.datasource.url=jdbc:h2:mem:auditing",
-      "spring.jpa.hibernate.ddl-auto=create-drop"
-    })
+        properties = {
+            "spring.datasource.url=jdbc:h2:mem:auditing",
+            "spring.jpa.hibernate.ddl-auto=create-drop"
+        })
 @Transactional
 class BaseEntityTest {
 
-  @TestConfiguration(proxyBeanMethods = false)
-  @ImportAutoConfiguration({DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class})
-  @Import(JpaAuditingConfig.class)
-  @EntityScan(basePackageClasses = AuditProbeJpaEntity.class)
-  static class FixtureConfig {}
+    @TestConfiguration(proxyBeanMethods = false)
+    @ImportAutoConfiguration({
+        DataSourceAutoConfiguration.class,
+        HibernateJpaAutoConfiguration.class
+    })
+    @Import(JpaAuditingConfig.class)
+    @EntityScan(basePackageClasses = AuditProbeJpaEntity.class)
+    static class FixtureConfig {}
 
-  @Entity(name = "AuditProbe")
-  static class AuditProbeJpaEntity extends BaseEntity {
-    @Id private Long id;
-    private String label;
+    @Entity(name = "AuditProbe")
+    static class AuditProbeJpaEntity extends BaseEntity {
+        @Id private Long id;
+        private String label;
 
-    protected AuditProbeJpaEntity() {}
-  }
+        protected AuditProbeJpaEntity() {}
+    }
 
-  @PersistenceContext private EntityManager entityManager;
-  @MockitoBean private Clock clock;
+    @PersistenceContext private EntityManager entityManager;
+    @MockitoBean private Clock clock;
 
-  @Test
-  void timestamps_insertThenUpdate_preserveCreationTime() {
-    Instant created = Instant.parse("2026-01-01T00:00:00Z");
-    Instant modified = created.plusSeconds(60);
-    when(clock.instant()).thenReturn(created);
-    var probe = new AuditProbeJpaEntity();
-    probe.id = 1L;
-    probe.label = "first";
-    entityManager.persist(probe);
-    entityManager.flush();
-    entityManager.clear();
+    @Test
+    void timestamps_insertThenUpdate_preserveCreationTime() {
+        Instant created = Instant.parse("2026-01-01T00:00:00Z");
+        Instant modified = created.plusSeconds(60);
+        when(clock.instant()).thenReturn(created);
+        var probe = new AuditProbeJpaEntity();
+        probe.id = 1L;
+        probe.label = "first";
+        entityManager.persist(probe);
+        entityManager.flush();
+        entityManager.clear();
 
-    var stored = entityManager.find(AuditProbeJpaEntity.class, 1L);
-    assertThat(stored.getCreatedAt()).isEqualTo(created);
-    assertThat(stored.getUpdatedAt()).isEqualTo(created);
+        var stored = entityManager.find(AuditProbeJpaEntity.class, 1L);
+        assertThat(stored.getCreatedAt()).isEqualTo(created);
+        assertThat(stored.getUpdatedAt()).isEqualTo(created);
 
-    when(clock.instant()).thenReturn(modified);
-    stored.label = "second";
-    entityManager.flush();
-    entityManager.clear();
+        when(clock.instant()).thenReturn(modified);
+        stored.label = "second";
+        entityManager.flush();
+        entityManager.clear();
 
-    var updated = entityManager.find(AuditProbeJpaEntity.class, 1L);
-    assertThat(updated.getCreatedAt()).isEqualTo(created);
-    assertThat(updated.getUpdatedAt()).isEqualTo(modified);
-  }
+        var updated = entityManager.find(AuditProbeJpaEntity.class, 1L);
+        assertThat(updated.getCreatedAt()).isEqualTo(created);
+        assertThat(updated.getUpdatedAt()).isEqualTo(modified);
+    }
 }

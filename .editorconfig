@@ -8,6 +8,10 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
 
+[*.java]
+indent_size = 4
+ij_java_continuation_indent_size = 8
+
 [*.kts]
 indent_size = 4
 

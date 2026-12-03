@@ -8,6 +8,11 @@ if [[ $# -lt 1 || $# -gt 2 ]]; then
 fi
 
 template_dir="$(cd "$(dirname "$0")/.." && pwd)"
+
+# Generated builds run in a staging directory, so resolve the sibling library here.
+if [[ -z "${DUKKAEBI_COMMON_DIR:-}" && -f "$template_dir/../dukkaebi-common/settings.gradle.kts" ]]; then
+  export DUKKAEBI_COMMON_DIR="$(cd "$template_dir/../dukkaebi-common" && pwd -P)"
+fi
 metadata="$1/.dukkaebi-template"
 if [[ ! -f "$metadata" ]]; then
   echo "No template baseline found in $1. See the template README for existing services." >&2

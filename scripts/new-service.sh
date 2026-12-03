@@ -20,6 +20,11 @@ PORT=$((10#$PORT))
 
 TEMPLATE_DIR="$(cd "$(dirname "$0")/.." && pwd -P)"
 OUT="$(dirname "$TEMPLATE_DIR")"
+
+# Generated builds run in a staging directory, so resolve the sibling library here.
+if [[ -z "${DUKKAEBI_COMMON_DIR:-}" && -f "$OUT/dukkaebi-common/settings.gradle.kts" ]]; then
+  export DUKKAEBI_COMMON_DIR="$(cd "$OUT/dukkaebi-common" && pwd -P)"
+fi
 WITH=""
 while (( $# )); do
   case "$1" in
@@ -113,6 +118,14 @@ Architecture/convention rules: [docs/CONVENTIONS.md](docs/CONVENTIONS.md) (enfor
 cp .env.example .env      # fill in secrets (git-ignored)
 ./gradlew build           # spotless + compile + tests (incl. ArchUnit)
 scripts/run-local.sh      # exports .env, then bootRun
+\`\`\`
+
+Gradle uses the sibling \`dukkaebi-common\` checkout when available. Standalone builds need
+\`GITHUB_ACTOR\` and \`GITHUB_TOKEN\` with GitHub Packages read access. Public API paths are configured
+in \`src/main/resources/security.yml\`.
+
+\`\`\`bash
+docker build --secret id=GITHUB_ACTOR --secret id=GITHUB_TOKEN -t $REPO_NAME .
 \`\`\`
 EOT
 

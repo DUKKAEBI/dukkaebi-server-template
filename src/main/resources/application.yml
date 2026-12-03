@@ -4,10 +4,18 @@ server:
   shutdown: graceful
 
 spring:
+  config:
+    import: classpath:security.yml
   application:
     name: dukkaebi-template-service
   profiles:
     default: local
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER:http://localhost:8088}
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8088/.well-known/jwks.json}
   lifecycle:
     timeout-per-shutdown-phase: 20s
   datasource:
