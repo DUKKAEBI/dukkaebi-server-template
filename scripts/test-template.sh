@@ -51,14 +51,19 @@ check_service notificationscheduler 8082 amqp,restclient
 
 basic="$output/dukkaebi-user-service"
 messaging="$output/dukkaebi-notificationscheduler-service"
-for dependency in amqp restclient; do
-  pattern="^[[:space:]]*implementation\(\"org\.springframework\.boot:spring-boot-starter-$dependency\"\)"
+check_optional_dependency() {
+  local dependency="$1" pattern="^[[:space:]]*implementation\(\"$1[\":]"
   if grep -Eq "$pattern" "$basic/build.gradle.kts"; then
     fail "default project enables $dependency"
   fi
   grep -Eq "$pattern" "$messaging/build.gradle.kts" || fail "missing $dependency in generated project"
-done
-grep -Eq '^[[:space:]]+rabbitmq:' "$messaging/src/main/resources/application.yml" ||
+}
+check_optional_dependency 'com\.ducami:common-rabbitmq'
+check_optional_dependency 'org\.springframework\.boot:spring-boot-starter-restclient'
+[[ ! -e "$basic/src/main/resources/application-rabbitmq.yml" ]] || fail "default project enables RabbitMQ"
+grep -Fxq 'SPRING_PROFILES_ACTIVE=local,rabbitmq' "$messaging/.env.example" ||
+  fail "missing RabbitMQ profile"
+grep -Eq '^[[:space:]]+rabbitmq:' "$messaging/src/main/resources/application-rabbitmq.yml" ||
   fail "missing RabbitMQ configuration"
 
 echo 'service-owned content' > "$basic/README.md"

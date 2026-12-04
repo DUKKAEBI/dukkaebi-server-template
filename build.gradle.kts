@@ -29,6 +29,8 @@ repositories {
                 includeModule("com.ducami", "common-core")
                 includeModule("com.ducami", "common-web")
                 includeModule("com.ducami", "common-security")
+                includeModule("com.ducami", "common-rabbitmq")
+                includeModule("com.ducami", "dukkaebi-contracts")
             }
         }
     }
@@ -61,7 +63,7 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
 
     // --- optional features (new-service.sh --with <feature> removes the leading "// ") ---
-    // implementation("org.springframework.boot:spring-boot-starter-amqp") // @amqp
+    // implementation("com.ducami:common-rabbitmq:$commonVersion") // @amqp
     // implementation("org.springframework.boot:spring-boot-starter-restclient") // @restclient
 
     // --- test ---

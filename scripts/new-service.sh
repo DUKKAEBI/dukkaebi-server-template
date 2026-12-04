@@ -95,16 +95,20 @@ for feature in amqp restclient; do
   rewrite build.gradle.kts -e "/\/\/ @$feature\$/s/^    \/\/ /    /"
 done
 if [[ ",$WITH," == *,amqp,* ]]; then
-  cat >> src/main/resources/application.yml <<'YML'
-
-# RabbitMQ (credentials from environment, no defaults)
----
+  rewrite .env.example -e 's/^SPRING_PROFILES_ACTIVE=local$/SPRING_PROFILES_ACTIVE=local,rabbitmq/'
+  cat > src/main/resources/application-rabbitmq.yml <<'YML'
 spring:
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER}
     password: ${RABBITMQ_PASSWORD}
+    connection-timeout: 2s
+
+management:
+  health:
+    rabbit:
+      enabled: true
 YML
 fi
 
@@ -128,6 +132,18 @@ in \`src/main/resources/security.yml\`.
 docker build --secret id=GITHUB_ACTOR --secret id=GITHUB_TOKEN -t $REPO_NAME .
 \`\`\`
 EOT
+
+if [[ ",$WITH," == *,amqp,* ]]; then
+  cat >> README.md <<'MD'
+
+## RabbitMQ
+
+Copy the `rabbitmq` profile and broker settings from `.env.example`. Publish an `EventSchema`
+with Spring's `ApplicationEventPublisher` inside a transaction. The common listener sends
+the event to `dukkaebi.events` after commit and uses `eventType()` as the routing key.
+Consumer services declare their own queues and bindings.
+MD
+fi
 
 # Renaming Java classes can change line wrapping even when the template passes Spotless.
 ./gradlew --quiet --project-cache-dir "$STAGE/gradle-cache" spotlessApply

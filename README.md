@@ -10,7 +10,7 @@
 ./scripts/new-service.sh catalog 8084
 ```
 
-RabbitMQ를 쓰는 서비스는 `--with amqp`, 다른 서비스에 HTTP 요청을 보내는 서비스는 `--with restclient`를 지정합니다. 둘 다 쓰면 `--with amqp,restclient`입니다. `--out <디렉터리>`로 서비스 레포를 만들 상위 디렉터리를 정할 수 있습니다.
+RabbitMQ를 쓰는 서비스는 `--with amqp`, 다른 서비스에 HTTP 요청을 보내는 서비스는 `--with restclient`를 지정합니다. 둘 다 쓰면 `--with amqp,restclient`입니다. `--with amqp`는 `common-rabbitmq`를 추가하고 `.env.example`에 `rabbitmq` 프로필을 지정합니다. 트랜잭션 안에서 `EventSchema` 구현체를 Spring 이벤트로 발행하면 공통 리스너가 커밋 후 RabbitMQ로 전송합니다. `--out <디렉터리>`로 서비스 레포를 만들 상위 디렉터리를 정할 수 있습니다.
 
 생성 기준은 체크아웃한 **커밋**입니다. 생성기는 서비스 이름을 적용한 뒤 Gradle Wrapper로 Java 소스를 포맷합니다. 생성 단계부터 JDK 21을 사용하고, 첫 실행 시 Gradle과 플러그인을 내려받을 수 있어야 합니다. 생성물의 `.dukkaebi-template`에 원본 커밋, 서비스명, 포트, 선택 기능이 기록됩니다. 첫 서비스 커밋에 이 파일을 함께 넣어야 이후에도 같은 조건으로 변경분을 구할 수 있습니다.
 
