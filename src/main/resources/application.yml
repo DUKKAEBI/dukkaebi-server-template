@@ -4,8 +4,6 @@ server:
   shutdown: graceful
 
 spring:
-  config:
-    import: classpath:security.yml
   application:
     name: dukkaebi-template-service
   profiles:
@@ -16,6 +14,16 @@ spring:
         jwt:
           issuer-uri: ${JWT_ISSUER:http://localhost:8088}
           jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8088/.well-known/jwks.json}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:16379}
+      username: ${REDIS_USERNAME:reader}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 2s
+      timeout: 2s
+      repositories:
+        enabled: false
   lifecycle:
     timeout-per-shutdown-phase: 20s
   datasource:
