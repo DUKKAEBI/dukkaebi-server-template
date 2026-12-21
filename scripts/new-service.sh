@@ -125,8 +125,13 @@ scripts/run-local.sh      # exports .env, then bootRun
 \`\`\`
 
 Gradle uses the sibling \`dukkaebi-common\` checkout when available. Standalone builds need
-\`GITHUB_ACTOR\` and \`GITHUB_TOKEN\` with GitHub Packages read access. Public API paths are configured
-in \`src/main/resources/security.yml\`.
+\`GITHUB_ACTOR\` and \`GITHUB_TOKEN\` with GitHub Packages read access. The service owns its filter chain in
+[SecurityConfig](src/main/java/com/ducami/$SERVICE/infra/security/config/SecurityConfig.java) and its HTTP access rules in
+[PathConfig](src/main/java/com/ducami/$SERVICE/infra/security/config/PathConfig.java).
+
+After verifying a JWT, the service checks the login and its roles in Redis. Use the
+\`reader\` account at \`localhost:16379\` for local development. Set \`REDIS_PASSWORD\`
+to the infrastructure project's \`REDIS_READER_PASSWORD\` value.
 
 \`\`\`bash
 docker build --secret id=GITHUB_ACTOR --secret id=GITHUB_TOKEN -t $REPO_NAME .

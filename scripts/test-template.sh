@@ -30,6 +30,15 @@ check_metadata() {
 
 check_service() {
   local name="$1" port="$2" features="$3" repo="$output/dukkaebi-$1-service"
+  local security="$repo/src/main/java/com/ducami/$name/infra/security/config"
+  [[ -f "$security/SecurityConfig.java" && -f "$security/PathConfig.java" ]] ||
+    fail "missing service security configuration"
+  grep -Fq "com/ducami/$name/infra/security/config/PathConfig.java" "$repo/README.md" ||
+    fail "generated README does not link to this service's path rules"
+  grep -Fq 'RedisJwtAuthenticationConverter' "$security/SecurityConfig.java" ||
+    fail "generated service does not check revoked logins"
+  grep -Fxq 'REDIS_USERNAME=reader' "$repo/.env.example" ||
+    fail "generated service does not use a read-only Redis account"
   check_metadata "$repo" revision "$revision"
   check_metadata "$repo" service "$name"
   check_metadata "$repo" port "$port"
