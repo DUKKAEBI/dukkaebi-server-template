@@ -80,7 +80,7 @@ REST 어댑터에서 오류를 직접 반환할 때는 `ApiResponse.error(Common
 
 ## 6. API
 - 경로 `/api/v1/<resources>` (복수형, kebab-case). 생성 201, 조회 200, 없음 404, 검증 실패 400.
-- 게이트웨이 라우팅: `/api/v1/users/**`→user(8081), `/api/v1/submissions/**`→submission(8082), `/api/v1/problems/**`→problem(8083).
+- 게이트웨이 라우팅: `/api/v1/users/**`→auth(8088), `/api/v1/submissions/**`→submission(8082), `/api/v1/problems/**`→problem(8083).
 
 ## 7. 서비스 간 통신
 - 동기 HTTP 호출은 출력 포트를 구현하는 `out/client` 어댑터에서 `RestClient`로 처리한다. 서비스 간 참조에는 `userId` 같은 식별자를 사용한다.
