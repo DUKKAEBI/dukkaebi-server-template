@@ -43,6 +43,7 @@ while (( $# )); do
   shift 2
 done
 
+command -v copier >/dev/null || fail "Install Copier first: pipx install copier==9.19.1"
 mkdir -p -- "$OUT"
 OUT="$(cd -- "$OUT" && pwd -P)"
 REPO_NAME="dukkaebi-$SERVICE-service"
@@ -59,9 +60,13 @@ REPO="$STAGE/$REPO_NAME"
 mkdir "$REPO"
 REVISION="$(git -C "$TEMPLATE_DIR" rev-parse --verify HEAD)"
 git -C "$TEMPLATE_DIR" archive "$REVISION" -- . \
+  ':(exclude).gitignore' ':(exclude).dockerignore' ':(exclude)renovate.json' \
   ':(exclude)scripts/new-service.sh' ':(exclude,glob)**/.env' ':(exclude,glob)**/.env.*' \
   ':(exclude,glob)**/*.key' ':(exclude,glob)**/*.pem' | tar -xf - -C "$REPO"
 git -C "$TEMPLATE_DIR" show "$REVISION:.env.example" > "$REPO/.env.example"
+
+# Render only the shared settings, using the very same immutable revision.
+copier copy --defaults --vcs-ref="$REVISION" "$TEMPLATE_DIR" "$REPO"
 
 cd "$REPO"
 CAP="$(tr '[:lower:]' '[:upper:]' <<<"${SERVICE:0:1}")${SERVICE:1}"

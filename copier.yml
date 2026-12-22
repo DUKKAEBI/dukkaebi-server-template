@@ -1,0 +1,4 @@
+_min_copier_version: "9.19.1"
+_subdirectory: service-config
+_envops:
+  keep_trailing_newline: true

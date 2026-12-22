@@ -2,3 +2,5 @@
 /scripts/template-diff.sh export-ignore
 /scripts/test-template.sh export-ignore
 /.github/workflows/template.yml export-ignore
+/copier.yml export-ignore
+/service-config export-ignore
