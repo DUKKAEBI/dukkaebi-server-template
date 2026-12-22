@@ -38,6 +38,8 @@ render() {
   "$scratch/template/scripts/new-service.sh" "$@" >&2
   mv "$scratch/output/dukkaebi-$service-service" "$scratch/$destination"
   rm -rf -- "$scratch/$destination/.git"
+  # Copier owns these files, including when comparing pre-Copier revisions.
+  (cd "$scratch/$destination" && rm -f .copier-answers.yml .gitignore .dockerignore renovate.json)
 }
 render "$base" before
 render "$target" after

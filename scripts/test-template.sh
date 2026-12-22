@@ -39,6 +39,11 @@ check_service() {
     fail "generated service does not check revoked logins"
   grep -Fxq 'REDIS_USERNAME=reader' "$repo/.env.example" ||
     fail "generated service does not use a read-only Redis account"
+  grep -Fxq "_commit: \"$revision\"" "$repo/.copier-answers.yml" || fail "wrong Copier baseline"
+  for file in .gitignore .dockerignore renovate.json; do
+    git -C "$template_dir" show "$revision:$file" | cmp - "$repo/$file" || fail "unexpected $file"
+  done
+  [[ ! -e "$repo/service-config" && ! -e "$repo/copier.yml" ]] || fail "Copier source leaked"
   check_metadata "$repo" revision "$revision"
   check_metadata "$repo" service "$name"
   check_metadata "$repo" port "$port"

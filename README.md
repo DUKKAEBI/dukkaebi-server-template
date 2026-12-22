@@ -4,6 +4,8 @@
 
 ## 서비스 생성
 
+JDK 21과 Copier 9.19.1을 준비합니다. 예를 들어 `pipx install copier==9.19.1`로 설치한 뒤 `copier --version`을 확인합니다. 서비스 빌드와 실행에는 Copier가 필요하지 않습니다.
+
 템플릿 레포에서 실행합니다. 아래 예시는 형제 디렉터리 `../dukkaebi-notice-service`에 독립 Git 레포를 만듭니다. 서비스명은 소문자 영문으로 지정합니다.
 
 ```bash
@@ -28,7 +30,33 @@ Docker 이미지 빌드도 GitHub Packages에서 공통 모듈을 받습니다. 
 docker build --secret id=GITHUB_ACTOR --secret id=GITHUB_TOKEN -t dukkaebi-notice-service .
 ```
 
+## 공통 설정 업데이트
+
+새 서비스는 생성 시 Copier가 `.gitignore`, `.dockerignore`, `renovate.json`을 적용합니다. `.copier-answers.yml`에는 공개 템플릿 URL과 기준 커밋이 들어갑니다. 이 파일을 커밋하세요. 공통 파일은 템플릿 루트에서 한 번만 편집합니다. `service-config/`의 Jinja 파일이 각 원본을 읽습니다.
+
+Auth, Gateway, Problem, Submission에도 동일한 세 파일만 적용합니다. Java 코드, 포맷 규칙, 빌드, CI, 환경 변수는 서비스가 관리합니다. 새 템플릿을 먼저 병합하고, 기준 커밋이 원격에 남도록 생성에 사용한 브랜치는 merge commit으로 병합하세요.
+
+서비스의 작업 트리가 깨끗할 때 별도 브랜치에서 실행합니다.
+
+```bash
+git switch -c chore/update-service-config
+copier update --defaults --vcs-ref=main
+git status --short
+git diff --check
+git diff
+```
+
+업데이트는 직접 실행합니다. 충돌이 생기면 기존 서비스 설정을 확인해 해결하고, 예상한 설정 파일과 기준 파일만 바뀌었는지 확인합니다. 정확한 버전을 고정하려면 `main` 자리에 검토한 템플릿 커밋 SHA를 지정합니다. 템플릿에 실행 작업이 없으므로 `--trust`가 필요 없습니다.
+
+## Renovate 운영
+
+일반 업데이트는 한국 시간 월요일 0시부터 9시 전까지 처리합니다. 저장소별 일반 PR은 최대 두 개이고 병합은 사람이 합니다. Spring과 메이저 버전 변경은 Dependency Dashboard에서 먼저 승인합니다. GitHub Actions와 Gradle의 일반 업데이트는 각각 모아서 검토합니다.
+
+Common 소비자는 `gradle.properties`의 `commonVersion`을 공개 저장소의 `v숫자.숫자.숫자` 태그와 비교합니다. Common은 요일 제한 없이 확인하고 패키지별 중복 제안은 끕니다. 태그가 패키지 게시보다 먼저 보일 수 있으므로 [게시 결과](https://github.com/DUKKAEBI/dukkaebi-common/actions)와 소비 서비스 CI를 확인한 뒤 병합하세요. 기존 Gradle 빌드의 GitHub Packages 인증은 유지합니다.
+
 ## 기존 서비스에 템플릿 변경 반영
+
+`template-diff.sh`는 Copier 담당 파일을 제외합니다. `.dukkaebi-template`은 서비스 소스 생성 기준이고 `.copier-answers.yml`은 설정 동기화 기준입니다.
 
 공통 구현은 `gradle.properties`의 `commonVersion`을 올려 반영합니다. 초기 구조나 실행 도구의 변경은 템플릿 패치로 적용할 수 있습니다. `template-diff.sh`는 그 서비스의 이름·포트·옵션으로 예전 커밋과 새 커밋을 각각 생성해 두 결과 사이의 Git 패치를 출력합니다. 서비스 작업 디렉터리는 읽기만 합니다.
 
@@ -44,7 +72,7 @@ git -C ../dukkaebi-notice-service apply --check -p2 /tmp/notice-template.patch
 
 기존 서비스를 공통 모듈로 옮길 때는 `ApiResponse`와 `DomainException`의 import를 갱신하고 서비스 고유 오류 코드를 유지합니다.
 
-기존 user·problem·submission 초안은 버전 기록을 도입하기 전에 만든 레포입니다. 처음 한 번은 해당 서비스명·포트·옵션으로 현재 템플릿을 임시 경로에 생성해 공통 파일을 대조합니다. 서비스별 코드와 마이그레이션을 보존하면서 공통 변경을 검토한 뒤 그 생성물의 `.dukkaebi-template`를 함께 커밋하면 다음부터 같은 절차를 쓸 수 있습니다. 기존 API에 공통 응답을 적용할 때는 서비스 간 HTTP 클라이언트와 프런트엔드도 성공 본문의 `data`, 오류의 `error.code`와 `error.message`를 읽도록 함께 수정합니다. Gateway는 별도 WebFlux 프로젝트입니다.
+기존 Problem과 Submission 초안은 버전 기록을 도입하기 전에 만든 레포입니다. 처음 한 번은 해당 서비스명·포트·옵션으로 현재 템플릿을 임시 경로에 생성해 공통 파일을 대조합니다. 서비스별 코드와 마이그레이션을 보존하면서 공통 변경을 검토한 뒤 그 생성물의 `.dukkaebi-template`를 함께 커밋하면 다음부터 같은 절차를 쓸 수 있습니다. 기존 API에 공통 응답을 적용할 때는 서비스 간 HTTP 클라이언트와 프런트엔드도 성공 본문의 `data`, 오류의 `error.code`와 `error.message`를 읽도록 함께 수정합니다. Gateway는 별도 WebFlux 프로젝트입니다.
 
 ## 템플릿 변경 검증
 
